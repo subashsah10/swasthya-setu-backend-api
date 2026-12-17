@@ -1,6 +1,8 @@
 package com.swasthyasetu.backend.config;
 
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.DispatcherType;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -23,6 +25,16 @@ public class SecurityConfig {
     }
 
     @Bean
+    static FilterRegistrationBean<TokenAuthFilter> tokenAuthFilterRegistration(
+            TokenAuthFilter filter
+    ) {
+        FilterRegistrationBean<TokenAuthFilter> registration =
+                new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .cors(Customizer.withDefaults())
@@ -41,12 +53,14 @@ public class SecurityConfig {
                         )
                 )
                 .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(
                                 "/api/health",
                                 "/api/auth/login",
                                 "/api/v2/surveys"
                         ).permitAll()
+                        .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/surveys").permitAll()
                         .requestMatchers("/api/analytics/export/**")
                         .hasAnyRole("NGO", "ADMIN")

@@ -78,6 +78,24 @@ class SwasthyaSetuBackendApplicationTests {
     }
 
     @Test
+    void v2AnalyticsEndpointsArePublic() throws Exception {
+        mockMvc.perform(get("/api/v2/analytics/localities"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v2/analytics/summary"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void errorDispatchIsNotMaskedAsUnauthorized() throws Exception {
+        mockMvc.perform(get("/error"))
+                .andExpect(result ->
+                        org.junit.jupiter.api.Assertions.assertNotEquals(
+                                401,
+                                result.getResponse().getStatus()
+                        ));
+    }
+
+    @Test
     void publicRuleGroupAllowsHealthAndAnalytics() throws Exception {
         mockMvc.perform(get("/api/health")).andExpect(status().isOk());
         mockMvc.perform(get("/api/analytics/summary")).andExpect(status().isOk());
