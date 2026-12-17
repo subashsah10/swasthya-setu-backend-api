@@ -18,13 +18,67 @@ public interface SurveyRepository extends JpaRepository<SurveyEntity, Long> {
             where s.schemaVersion = 2
               and s.neededCare = true
               and (s.reviewStatus = 'APPROVED' or s.reviewStatus is null)
-              and (:from is null or s.createdAt >= :from)
-              and (:to is null or s.createdAt <= :to)
               and (:includeDemo = true or coalesce(s.demoData, false) = false)
             """)
-    List<SurveyEntity> findV2Surveys(
+    List<SurveyEntity> findV2SurveysNoBounds(
+            @Param("includeDemo") boolean includeDemo
+    );
+
+    @Query("""
+            select distinct s from SurveyEntity s left join fetch s.barriers b
+            where s.schemaVersion = 2
+              and s.neededCare = true
+              and (s.reviewStatus = 'APPROVED' or s.reviewStatus is null)
+              and s.createdAt >= :from
+              and (:includeDemo = true or coalesce(s.demoData, false) = false)
+            """)
+    List<SurveyEntity> findV2SurveysFrom(
+            @Param("from") Instant from,
+            @Param("includeDemo") boolean includeDemo
+    );
+
+    @Query("""
+            select distinct s from SurveyEntity s left join fetch s.barriers b
+            where s.schemaVersion = 2
+              and s.neededCare = true
+              and (s.reviewStatus = 'APPROVED' or s.reviewStatus is null)
+              and s.createdAt <= :to
+              and (:includeDemo = true or coalesce(s.demoData, false) = false)
+            """)
+    List<SurveyEntity> findV2SurveysTo(
+            @Param("to") Instant to,
+            @Param("includeDemo") boolean includeDemo
+    );
+
+    @Query("""
+            select distinct s from SurveyEntity s left join fetch s.barriers b
+            where s.schemaVersion = 2
+              and s.neededCare = true
+              and (s.reviewStatus = 'APPROVED' or s.reviewStatus is null)
+              and s.createdAt >= :from
+              and s.createdAt <= :to
+              and (:includeDemo = true or coalesce(s.demoData, false) = false)
+            """)
+    List<SurveyEntity> findV2SurveysBounded(
             @Param("from") Instant from,
             @Param("to") Instant to,
             @Param("includeDemo") boolean includeDemo
     );
+
+    default List<SurveyEntity> findV2Surveys(
+            Instant from,
+            Instant to,
+            boolean includeDemo
+    ) {
+        if (from == null && to == null) {
+            return findV2SurveysNoBounds(includeDemo);
+        }
+        if (from != null && to == null) {
+            return findV2SurveysFrom(from, includeDemo);
+        }
+        if (from == null) {
+            return findV2SurveysTo(to, includeDemo);
+        }
+        return findV2SurveysBounded(from, to, includeDemo);
+    }
 }
