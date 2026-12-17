@@ -9,6 +9,7 @@ import com.swasthyasetu.backend.service.AuthService;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 
@@ -16,6 +17,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 @SpringBootApplication
+@ConfigurationPropertiesScan
 public class SwasthyaSetuBackendApplication {
 
     public static void main(String[] args) {
