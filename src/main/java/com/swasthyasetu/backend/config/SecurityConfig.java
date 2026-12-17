@@ -71,7 +71,7 @@ public class SecurityConfig {
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/camps/**")
                         .hasAnyRole("NGO", "ADMIN")
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/**", "/api/v2/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/camps").hasAnyRole("NGO", "ADMIN")
                         .anyRequest().authenticated()
                 )
