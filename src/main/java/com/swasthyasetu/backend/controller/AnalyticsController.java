@@ -36,7 +36,7 @@ public class AnalyticsController {
 
     @GetMapping("/summary")
     public Map<String, Object> summary(
-            @RequestParam(defaultValue = "true") boolean includeDemo,
+            @RequestParam(defaultValue = "${app.analytics.include-demo-default:false}") boolean includeDemo,
             @RequestParam(required = false) String locality,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
@@ -48,7 +48,7 @@ public class AnalyticsController {
 
     @GetMapping("/localities")
     public List<AnalyticsService.LocalityAnalytics> localities(
-            @RequestParam(defaultValue = "true") boolean includeDemo,
+            @RequestParam(defaultValue = "${app.analytics.include-demo-default:false}") boolean includeDemo,
             @RequestParam(required = false) String locality,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
@@ -61,7 +61,7 @@ public class AnalyticsController {
     @GetMapping("/compare")
     public ResponseEntity<?> compare(
             @RequestParam String localities,
-            @RequestParam(defaultValue = "true") boolean includeDemo,
+            @RequestParam(defaultValue = "${app.analytics.include-demo-default:false}") boolean includeDemo,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
             @RequestParam(required = false)
@@ -86,7 +86,7 @@ public class AnalyticsController {
     public ResponseEntity<?> exportCsv(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false)
             String authorizationHeader,
-            @RequestParam(defaultValue = "true") boolean includeDemo,
+            @RequestParam(defaultValue = "${app.analytics.include-demo-default:false}") boolean includeDemo,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
             @RequestParam(required = false)

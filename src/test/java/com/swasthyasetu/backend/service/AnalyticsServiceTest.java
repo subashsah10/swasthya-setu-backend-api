@@ -10,6 +10,7 @@ import com.swasthyasetu.backend.repository.LocalityRepository;
 import com.swasthyasetu.backend.repository.SurveyRepository;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
 
@@ -130,6 +131,22 @@ class AnalyticsServiceTest {
 
         assertTrue(recommendations.get(0).get("recommendation").toString()
                 .contains("flagged for admin review"));
+    }
+
+    @Test
+    void protectsCsvValuesStartingWithFormulaCharacters() throws Exception {
+        Method csvValue = AnalyticsService.class.getDeclaredMethod(
+                "csvValue",
+                String.class
+        );
+        csvValue.setAccessible(true);
+
+        assertEquals("\"'=SUM(A1:A2)\"", csvValue.invoke(null, "=SUM(A1:A2)"));
+        assertEquals("\"'+value\"", csvValue.invoke(null, "+value"));
+        assertEquals("\"'-value\"", csvValue.invoke(null, "-value"));
+        assertEquals("\"'@value\"", csvValue.invoke(null, "@value"));
+        assertEquals("\"'\tvalue\"", csvValue.invoke(null, "\tvalue"));
+        assertEquals("\"'\rvalue\"", csvValue.invoke(null, "\rvalue"));
     }
 
     private static AnalyticsService service(

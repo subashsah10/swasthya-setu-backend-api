@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.username=sa",
         "spring.datasource.password=",
         "app.auth.token-secret=local-test-secret-with-at-least-32-bytes",
+        "app.analytics.include-demo-default=false",
         "CORS_ALLOWED_ORIGINS=https://*.vercel.app, https://frontend.example.com"
 })
 @AutoConfigureMockMvc
@@ -59,6 +60,14 @@ class SwasthyaSetuBackendApplicationTests {
                         "Access-Control-Allow-Origin",
                         "https://frontend.example.com"
                 ));
+    }
+
+    @Test
+    void analyticsSummaryDefaultsToExcludingDemoData() throws Exception {
+        mockMvc.perform(get("/api/analytics/summary"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.demoDataIncluded").value(false));
     }
 
 }

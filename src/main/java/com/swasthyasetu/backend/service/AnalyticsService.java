@@ -586,7 +586,13 @@ public class AnalyticsService {
 
     private static String csvValue(String value) {
         if (value == null) return "";
-        return "\"" + value.replace("\"", "\"\"") + "\"";
+        String safeValue = value;
+        char first = safeValue.isEmpty() ? '\0' : safeValue.charAt(0);
+        if (first == '=' || first == '+' || first == '-' || first == '@'
+                || first == '\t' || first == '\r') {
+            safeValue = "'" + safeValue;
+        }
+        return "\"" + safeValue.replace("\"", "\"\"") + "\"";
     }
 
     @FunctionalInterface
