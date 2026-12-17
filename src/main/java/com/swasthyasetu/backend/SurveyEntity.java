@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.time.Instant;
 import java.security.SecureRandom;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "surveys")
@@ -35,6 +37,19 @@ public class SurveyEntity {
     private String reviewStatus = "APPROVED";
     private Boolean demoData = false;
     private Instant createdAt;
+    @Column(nullable = false)
+    private Integer schemaVersion = 1;
+    private Boolean neededCare;
+    @Enumerated(EnumType.STRING)
+    private CareOutcome careOutcome;
+    private Integer travelMinutes;
+    @Column(length = 64)
+    private String clientSubmissionId;
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "survey_barriers", joinColumns = @JoinColumn(name = "survey_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "barrier")
+    private Set<Barrier> barriers = new HashSet<>();
 
     // Default constructor required by JPA
     public SurveyEntity() {}
@@ -149,4 +164,28 @@ public class SurveyEntity {
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+
+    public Integer getSchemaVersion() { return schemaVersion == null ? 1 : schemaVersion; }
+    public void setSchemaVersion(Integer schemaVersion) {
+        this.schemaVersion = schemaVersion == null ? 1 : schemaVersion;
+    }
+
+    public Boolean getNeededCare() { return neededCare; }
+    public void setNeededCare(Boolean neededCare) { this.neededCare = neededCare; }
+
+    public CareOutcome getCareOutcome() { return careOutcome; }
+    public void setCareOutcome(CareOutcome careOutcome) { this.careOutcome = careOutcome; }
+
+    public Integer getTravelMinutes() { return travelMinutes; }
+    public void setTravelMinutes(Integer travelMinutes) { this.travelMinutes = travelMinutes; }
+
+    public String getClientSubmissionId() { return clientSubmissionId; }
+    public void setClientSubmissionId(String clientSubmissionId) {
+        this.clientSubmissionId = clientSubmissionId;
+    }
+
+    public Set<Barrier> getBarriers() { return barriers; }
+    public void setBarriers(Set<Barrier> barriers) {
+        this.barriers = barriers == null ? new HashSet<>() : barriers;
+    }
 }
