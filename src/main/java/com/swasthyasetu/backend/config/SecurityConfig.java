@@ -67,13 +67,12 @@ public class SecurityConfig {
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/resources/**")
                         .hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/resources/**",
-                                "/api/camps/**")
+                        .requestMatchers(HttpMethod.DELETE, "/api/resources/**")
+                        .hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/camps/**")
                         .hasAnyRole("NGO", "ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/camps").hasAnyRole("NGO", "ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/camps/**")
-                        .hasAnyRole("NGO", "ADMIN")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(tokenAuthFilter, UsernamePasswordAuthenticationFilter.class);
