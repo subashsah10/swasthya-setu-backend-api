@@ -6,4 +6,5 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface SurveyRepository extends JpaRepository<SurveyEntity, Long> {
+    java.util.Optional<SurveyEntity> findByClientSubmissionId(String clientSubmissionId);
 }
