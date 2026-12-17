@@ -16,25 +16,29 @@ public class NeedSnapshotEntity {
     @Column(nullable = false, length = 100)
     private String locality;
 
-    @Column(nullable = false)
+    @Column(name = "snapshot_date", nullable = false)
     private LocalDate snapshotDate;
 
+    @Column(name = "smoothed_rate")
     private Double smoothedRate;
+    @Column(name = "raw_rate")
     private Double rawRate;
 
-    @Column(nullable = false)
+    @Column(name = "effective_n", nullable = false)
     private Double effectiveN;
 
-    @Column(nullable = false)
+    @Column(name = "response_count", nullable = false)
     private Integer responseCount;
 
+    @Column(name = "ci_low")
     private Double ciLow;
+    @Column(name = "ci_high")
     private Double ciHigh;
 
-    @Column(nullable = false)
+    @Column(name = "demo_data", nullable = false)
     private boolean demoData;
 
-    @Column(nullable = false)
+    @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
     @PrePersist

@@ -37,18 +37,21 @@ public class SurveyEntity {
     private String reviewStatus = "APPROVED";
     private Boolean demoData = false;
     private Instant createdAt;
-    @Column(nullable = false)
+    @Column(name = "schema_version", nullable = false)
     private Integer schemaVersion = 1;
+    @Column(name = "needed_care")
     private Boolean neededCare;
     @Enumerated(EnumType.STRING)
+    @Column(name = "care_outcome", length = 20)
     private CareOutcome careOutcome;
+    @Column(name = "travel_minutes")
     private Integer travelMinutes;
-    @Column(length = 64)
+    @Column(name = "client_submission_id", length = 64)
     private String clientSubmissionId;
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "survey_barriers", joinColumns = @JoinColumn(name = "survey_id"))
     @Enumerated(EnumType.STRING)
-    @Column(name = "barrier")
+    @Column(name = "barrier", nullable = false, length = 30)
     private Set<Barrier> barriers = new HashSet<>();
 
     // Default constructor required by JPA
