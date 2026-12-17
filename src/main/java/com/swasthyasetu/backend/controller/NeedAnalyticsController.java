@@ -1,6 +1,7 @@
 package com.swasthyasetu.backend.controller;
 
 import com.swasthyasetu.backend.service.NeedAnalyticsService;
+import com.swasthyasetu.backend.service.NeedSnapshotService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,9 +18,14 @@ import java.util.Map;
 public class NeedAnalyticsController {
 
     private final NeedAnalyticsService service;
+    private final NeedSnapshotService snapshotService;
 
-    public NeedAnalyticsController(NeedAnalyticsService service) {
+    public NeedAnalyticsController(
+            NeedAnalyticsService service,
+            NeedSnapshotService snapshotService
+    ) {
         this.service = service;
+        this.snapshotService = snapshotService;
     }
 
     @GetMapping("/localities")
@@ -27,6 +33,7 @@ public class NeedAnalyticsController {
             @RequestParam(defaultValue = "${app.analytics.include-demo-default:false}")
             boolean includeDemo
     ) {
+        snapshotService.ensureLazySnapshot();
         return service.localities(includeDemo, null, null);
     }
 
@@ -36,6 +43,7 @@ public class NeedAnalyticsController {
             @RequestParam(defaultValue = "${app.analytics.include-demo-default:false}")
             boolean includeDemo
     ) {
+        snapshotService.ensureLazySnapshot();
         return ResponseEntity.ok(service.locality(name, includeDemo));
     }
 
@@ -45,6 +53,7 @@ public class NeedAnalyticsController {
             @RequestParam(defaultValue = "${app.analytics.include-demo-default:false}")
             boolean includeDemo
     ) {
+        snapshotService.ensureLazySnapshot();
         List<String> requested = Arrays.stream(localities.split(","))
                 .map(String::trim)
                 .filter(value -> !value.isEmpty())
@@ -59,6 +68,7 @@ public class NeedAnalyticsController {
             @RequestParam(defaultValue = "${app.analytics.include-demo-default:false}")
             boolean includeDemo
     ) {
+        snapshotService.ensureLazySnapshot();
         return service.summary(includeDemo);
     }
 }
