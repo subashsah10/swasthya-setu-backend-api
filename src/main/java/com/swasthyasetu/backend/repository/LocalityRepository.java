@@ -10,4 +10,5 @@ import java.util.Optional;
 public interface LocalityRepository extends JpaRepository<LocalityEntity, Long> {
     Optional<LocalityEntity> findByNameIgnoreCase(String name);
     Optional<LocalityEntity> findByNameIgnoreCaseAndActiveTrue(String name);
+    java.util.List<LocalityEntity> findByActiveTrue();
 }

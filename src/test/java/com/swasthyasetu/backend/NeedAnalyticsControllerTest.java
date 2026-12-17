@@ -1,0 +1,108 @@
+package com.swasthyasetu.backend;
+
+import com.swasthyasetu.backend.repository.LocalityRepository;
+import com.swasthyasetu.backend.repository.SurveyRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.Instant;
+import java.util.Set;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:need-analytics-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
+        "app.auth.token-secret=local-test-secret-with-at-least-32-bytes",
+        "app.analytics.include-demo-default=false",
+        "spring.jpa.hibernate.ddl-auto=create-drop"
+})
+@AutoConfigureMockMvc
+class NeedAnalyticsControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private SurveyRepository surveyRepository;
+
+    @Autowired
+    private LocalityRepository localityRepository;
+
+    @BeforeEach
+    void seed() {
+        surveyRepository.deleteAll();
+        localityRepository.deleteAll();
+
+        localityRepository.save(locality("Avalahalli"));
+        localityRepository.save(locality("Kengeri"));
+
+        for (int i = 0; i < 5; i++) {
+            SurveyEntity survey = survey("Avalahalli", false);
+            survey.setSubmissionRef("REAL-" + i);
+            surveyRepository.save(survey);
+        }
+    }
+
+    @Test
+    void localitiesAreOrderedWithInsufficientDataLast() throws Exception {
+        mockMvc.perform(get("/api/v2/analytics/localities"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Avalahalli"))
+                .andExpect(jsonPath("$[1].name").value("Kengeri"))
+                .andExpect(jsonPath("$[1].need.status").value("INSUFFICIENT_DATA"));
+    }
+
+    @Test
+    void insufficientDataIsReturnedForLocalityWithNoSurveys() throws Exception {
+        mockMvc.perform(get("/api/v2/analytics/localities/Kengeri"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.need.status").value("INSUFFICIENT_DATA"));
+    }
+
+    @Test
+    void demoDataIsExcludedByDefault() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            SurveyEntity survey = survey("Avalahalli", true);
+            survey.setSubmissionRef("DEMO-" + i);
+            surveyRepository.save(survey);
+        }
+
+        mockMvc.perform(get("/api/v2/analytics/localities"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].need.count").value(5));
+        mockMvc.perform(get("/api/v2/analytics/localities").param("includeDemo", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].need.count").value(10));
+    }
+
+    private static LocalityEntity locality(String name) {
+        LocalityEntity locality = new LocalityEntity();
+        locality.setName(name);
+        locality.setActive(true);
+        locality.setDemoData(false);
+        return locality;
+    }
+
+    private static SurveyEntity survey(String locality, boolean demo) {
+        SurveyEntity survey = new SurveyEntity();
+        survey.setLocality(locality);
+        survey.setSchemaVersion(2);
+        survey.setNeededCare(true);
+        survey.setCareOutcome(CareOutcome.NOT_RECEIVED);
+        survey.setBarriers(Set.of(Barrier.COST));
+        survey.setTravelMinutes(30);
+        survey.setCreatedAt(Instant.now());
+        survey.setReviewStatus("APPROVED");
+        survey.setDemoData(demo);
+        return survey;
+    }
+}
