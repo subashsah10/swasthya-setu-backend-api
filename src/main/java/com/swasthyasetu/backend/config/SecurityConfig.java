@@ -71,6 +71,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/resources/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/resources/suggest").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/camps/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v2/camps/recommendations")
+                        .hasAnyRole("NGO", "ADMIN")
                         .requestMatchers("/api/surveys", "/api/surveys/**")
                         .hasAnyRole("NGO", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/resources",
@@ -85,7 +87,8 @@ public class SecurityConfig {
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/camps/**")
                         .hasAnyRole("NGO", "ADMIN")
-                        .requestMatchers("/api/admin/**", "/api/v2/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v2/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/camps").hasAnyRole("NGO", "ADMIN")
                         .anyRequest().authenticated()
                 )
