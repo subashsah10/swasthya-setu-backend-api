@@ -18,14 +18,15 @@ class FlywayPostgresTest extends PostgresTestBase {
 
     @Test
     void flywayAppliesMigrationsAndHibernateValidatePasses() {
-        assertEquals(4, flyway.info().applied().length);
+        assertEquals(5, flyway.info().applied().length);
         assertEquals(0, flyway.info().pending().length);
         flyway.validate();
         assertTrue(jdbcTemplate.queryForObject(
                 "select count(*) from information_schema.tables "
-                        + "where table_name in ('surveys','survey_barriers','need_snapshots')",
+                + "where table_name in "
+                + "('surveys','survey_barriers','need_snapshots','camp_outcomes')",
                 Integer.class
-        ) >= 3);
+        ) >= 4);
         assertEquals(4, jdbcTemplate.queryForObject(
                 "select count(*) from information_schema.columns "
                         + "where table_schema = 'public' and "
