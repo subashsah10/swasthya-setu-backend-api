@@ -55,7 +55,8 @@ public class CampPlanningController {
         );
         return ResponseEntity.ok(new CampRecommendationResponse(
                 result.recommendations(),
-                result.assumptions()
+                result.assumptions(),
+                result.nonCampNeeds()
         ));
     }
 }

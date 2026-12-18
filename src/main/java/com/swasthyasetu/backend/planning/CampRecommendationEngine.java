@@ -2,7 +2,10 @@ package com.swasthyasetu.backend.planning;
 
 import com.swasthyasetu.backend.Barrier;
 import com.swasthyasetu.backend.CampType;
+import com.swasthyasetu.backend.SupportPreference;
+import com.swasthyasetu.backend.scoring.CommunityContext;
 import com.swasthyasetu.backend.scoring.LocalityNeed;
+import com.swasthyasetu.backend.scoring.SupportRequestShare;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -16,6 +19,7 @@ import java.util.stream.Collectors;
 
 public final class CampRecommendationEngine {
 
+    private static final double NON_CAMP_NEED_THRESHOLD = 0.20;
     private final double maxFacilityKm;
 
     public CampRecommendationEngine(double maxFacilityKm) {
@@ -56,7 +60,7 @@ public final class CampRecommendationEngine {
             double access = accessWeight(input.nearestVerifiedFacilityKm());
 
             for (CampType campType : CampType.values()) {
-                double fit = fit(campType, input.barrierShares());
+                double fit = fit(campType, input);
                 if (!(fit > 0.0)) {
                     continue;
                 }
@@ -103,6 +107,65 @@ public final class CampRecommendationEngine {
         return List.copyOf(recommendations);
     }
 
+    public List<String> nonCampNeeds(List<LocalityPlanningInput> inputs) {
+        if (inputs == null || inputs.isEmpty()) {
+            return List.of();
+        }
+
+        List<String> needs = new ArrayList<>();
+        for (LocalityPlanningInput input : inputs) {
+            if (input == null) {
+                continue;
+            }
+            if (usesBlendedFit(input)) {
+                for (SupportRequestShare support : input.communityContext()
+                        .topSupportRequests()) {
+                    if (support.share() < NON_CAMP_NEED_THRESHOLD) {
+                        continue;
+                    }
+                    switch (support.supportPreference()) {
+                        case AFFORDABLE_MEDICINES -> needs.add(
+                                input.name() + " requests affordable medicines, a need not directly "
+                                        + "addressed by the available camp types.");
+                        case BETTER_TRANSPORT -> needs.add(
+                                input.name() + " has significant demand for better transportation "
+                                        + "(a non-camp need).");
+                        case MORE_NEARBY_CENTRES -> needs.add(
+                                input.name() + " has significant demand for more nearby centres "
+                                        + "(a non-camp need).");
+                        case OTHER -> needs.add(
+                                input.name() + " has significant demand for other support "
+                                        + "(a non-camp need).");
+                        case FREE_CHECKUP_CAMPS, MOBILE_MEDICAL_CAMPS, AWARENESS_PROGRAMS -> {
+                            // Mapped support requests are represented by camp-fit candidates.
+                        }
+                    }
+                }
+            }
+            for (Map.Entry<Barrier, Double> barrier : input.barrierShares().entrySet()) {
+                if (barrier.getValue() < NON_CAMP_NEED_THRESHOLD) {
+                    continue;
+                }
+                if (barrier.getKey() == Barrier.TRANSPORT) {
+                    needs.add(input.name()
+                            + " identifies transportation as a significant non-camp barrier.");
+                } else if (barrier.getKey() == Barrier.OTHER) {
+                    needs.add(input.name()
+                            + " reports significant other barriers not addressed by available "
+                            + "camp types.");
+                }
+            }
+        }
+        return List.copyOf(needs);
+    }
+
+    public boolean usesBlendedFit(LocalityPlanningInput input) {
+        CommunityContext context = input == null ? null : input.communityContext();
+        return context != null
+                && context.status() == LocalityNeed.Status.OK
+                && !context.topSupportRequests().isEmpty();
+    }
+
     private double populationWeight(Integer population, double maxPopulation) {
         if (population == null || maxPopulation <= 0.0) {
             return 1.0;
@@ -126,7 +189,19 @@ public final class CampRecommendationEngine {
         };
     }
 
-    private static double fit(CampType campType, Map<Barrier, Double> barrierShares) {
+    private double fit(CampType campType, LocalityPlanningInput input) {
+        double barrierFit = barrierFit(campType, input.barrierShares());
+        if (!usesBlendedFit(input)) {
+            return barrierFit;
+        }
+        double preferenceFit = preferenceFit(campType, input.communityContext());
+        return 0.6 * barrierFit + 0.4 * preferenceFit;
+    }
+
+    private static double barrierFit(
+            CampType campType,
+            Map<Barrier, Double> barrierShares
+    ) {
         double mappedShareTotal = 0.0;
         for (Barrier barrier : Barrier.values()) {
             if (campTypeFor(barrier) == campType) {
@@ -137,6 +212,14 @@ public final class CampRecommendationEngine {
             }
         }
         return Math.min(1.0, mappedShareTotal);
+    }
+
+    private static double preferenceFit(CampType campType, CommunityContext context) {
+        double mappedShareTotal = context.topSupportRequests().stream()
+                .filter(support -> campTypeFor(support.supportPreference()) == campType)
+                .mapToDouble(SupportRequestShare::share)
+                .sum();
+        return Math.max(0.0, Math.min(1.0, mappedShareTotal));
     }
 
     private static CampType campTypeFor(Barrier barrier) {
@@ -150,6 +233,17 @@ public final class CampRecommendationEngine {
             case TRANSPORT -> null;
             case LANGUAGE, DONT_KNOW_WHERE, FEAR_STIGMA -> CampType.AWARENESS_OUTREACH;
             case OTHER -> null;
+        };
+    }
+
+    private static CampType campTypeFor(SupportPreference supportPreference) {
+        if (supportPreference == null) {
+            return null;
+        }
+        return switch (supportPreference) {
+            case FREE_CHECKUP_CAMPS, MOBILE_MEDICAL_CAMPS -> CampType.GENERAL_MOBILE;
+            case AWARENESS_PROGRAMS -> CampType.AWARENESS_OUTREACH;
+            case AFFORDABLE_MEDICINES, BETTER_TRANSPORT, MORE_NEARBY_CENTRES, OTHER -> null;
         };
     }
 

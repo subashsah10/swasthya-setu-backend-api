@@ -92,12 +92,17 @@ public class CampPlanningService {
                     locality.getPopulation(),
                     locality.getPopulationYear(),
                     nearestFacilityDistance(locality, resources),
-                    recentCampTypes(locality, camps, cooldownStart, includeDemo)
+                    recentCampTypes(locality, camps, cooldownStart, includeDemo),
+                    scoring.context()
             ));
         }
 
         List<CampRecommendation> recommendations =
                 recommendationEngine.recommend(inputs, campsAvailable);
+        long blendedFitCount = inputs.stream()
+                .filter(recommendationEngine::usesBlendedFit)
+                .count();
+        long barrierOnlyFitCount = inputs.size() - blendedFitCount;
         long unknownPopulationCount = localities.stream()
                 .filter(locality -> locality.getPopulation() == null)
                 .count();
@@ -110,6 +115,14 @@ public class CampPlanningService {
                 unknownPopulationCount,
                 localities.size()
         ));
+        assumptions.add(String.format(
+                Locale.ROOT,
+                "Camp fit used 0.6 barrier / 0.4 Q7 preference blending for %d localities "
+                        + "and barrier-only fit for %d localities.",
+                blendedFitCount,
+                barrierOnlyFitCount
+        ));
+        assumptions.add("Q7 preference fit uses the available top three support requests only.");
         if (localities.stream().anyMatch(locality -> locality.getPopulationYear() != null)) {
             assumptions.add("Population figures with a population year are approximate census estimates.");
         }
@@ -120,7 +133,11 @@ public class CampPlanningService {
                 localities.size(),
                 includeDemo
         );
-        return new CampPlanningResult(recommendations, assumptions);
+        return new CampPlanningResult(
+                recommendations,
+                assumptions,
+                recommendationEngine.nonCampNeeds(inputs)
+        );
     }
 
     private List<HealthcareResourceEntity> verifiedResources(boolean includeDemo) {
