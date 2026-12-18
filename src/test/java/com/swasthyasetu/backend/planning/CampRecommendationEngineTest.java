@@ -2,7 +2,10 @@ package com.swasthyasetu.backend.planning;
 
 import com.swasthyasetu.backend.Barrier;
 import com.swasthyasetu.backend.CampType;
+import com.swasthyasetu.backend.SupportPreference;
+import com.swasthyasetu.backend.scoring.CommunityContext;
 import com.swasthyasetu.backend.scoring.LocalityNeed;
+import com.swasthyasetu.backend.scoring.SupportRequestShare;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -118,6 +121,115 @@ class CampRecommendationEngineTest {
         assertTrue(recommendations.stream()
                 .allMatch(recommendation ->
                         recommendation.campType() == CampType.GENERAL_MOBILE));
+    }
+
+    @Test
+    void blendsBarrierAndTopSupportPreferenceSharesWithSixtyFortyWeights() {
+        LocalityPlanningInput blended = input(
+                "Blended",
+                LocalityNeed.Status.OK,
+                0.8,
+                LocalityNeed.Confidence.HIGH,
+                Map.of(Barrier.DISTANCE, 0.5),
+                null,
+                null,
+                null,
+                Set.of(),
+                context(
+                        LocalityNeed.Status.OK,
+                        new SupportRequestShare(SupportPreference.MOBILE_MEDICAL_CAMPS, 0.25)
+                )
+        );
+        LocalityPlanningInput barrierOnly = input(
+                "Barrier only",
+                LocalityNeed.Status.OK,
+                0.7,
+                LocalityNeed.Confidence.HIGH,
+                Map.of(Barrier.DISTANCE, 0.5),
+                null,
+                null,
+                null,
+                Set.of()
+        );
+
+        List<CampRecommendation> recommendations =
+                engine.recommend(List.of(blended, barrierOnly), 2);
+
+        assertEquals(List.of("Barrier only", "Blended"),
+                recommendations.stream().map(CampRecommendation::locality).toList());
+        assertEquals(0.35, recommendations.get(0).priority(), 0.000001);
+        assertEquals(0.32, recommendations.get(1).priority(), 0.000001);
+    }
+
+    @Test
+    void mapsOnlySupportedQ7PreferencesToExistingCampTypes() {
+        LocalityPlanningInput mobile = preferenceInput(
+                "Mobile",
+                SupportPreference.FREE_CHECKUP_CAMPS
+        );
+        LocalityPlanningInput awareness = preferenceInput(
+                "Awareness",
+                SupportPreference.AWARENESS_PROGRAMS
+        );
+        LocalityPlanningInput noCampType = preferenceInput(
+                "Medicines",
+                SupportPreference.AFFORDABLE_MEDICINES
+        );
+
+        List<CampRecommendation> recommendations =
+                engine.recommend(List.of(mobile, awareness, noCampType), 3);
+
+        assertEquals(Map.of(
+                "Mobile", CampType.GENERAL_MOBILE,
+                "Awareness", CampType.AWARENESS_OUTREACH
+        ), recommendations.stream().collect(java.util.stream.Collectors.toMap(
+                CampRecommendation::locality,
+                CampRecommendation::campType
+        )));
+        assertTrue(recommendations.stream().noneMatch(
+                recommendation -> recommendation.locality().equals("Medicines")));
+    }
+
+    @Test
+    void fallsBackToBarrierFitWhenContextIsMissingInsufficientOrEmpty() {
+        List<LocalityPlanningInput> localities = List.of(
+                preferenceFallbackInput("No context", null),
+                preferenceFallbackInput("Insufficient", context(
+                        LocalityNeed.Status.INSUFFICIENT_DATA,
+                        new SupportRequestShare(SupportPreference.MOBILE_MEDICAL_CAMPS, 0.8)
+                )),
+                preferenceFallbackInput("No answers", context(LocalityNeed.Status.OK))
+        );
+
+        List<CampRecommendation> recommendations = engine.recommend(localities, 3);
+
+        assertEquals(3, recommendations.size());
+        assertTrue(recommendations.stream()
+                .allMatch(recommendation -> Math.abs(recommendation.priority() - 0.4) < 0.000001));
+    }
+
+    @Test
+    void emitsNonCampNeedsWithoutCreatingARecommendationForThem() {
+        LocalityPlanningInput transportDemand = input(
+                "Transport need",
+                LocalityNeed.Status.OK,
+                0.9,
+                LocalityNeed.Confidence.HIGH,
+                Map.of(Barrier.TRANSPORT, 0.25),
+                null,
+                null,
+                null,
+                Set.of(),
+                context(
+                        LocalityNeed.Status.OK,
+                        new SupportRequestShare(SupportPreference.BETTER_TRANSPORT, 0.20)
+                )
+        );
+
+        assertTrue(engine.recommend(List.of(transportDemand), 1).isEmpty());
+        assertEquals(2, engine.nonCampNeeds(List.of(transportDemand)).size());
+        assertTrue(engine.nonCampNeeds(List.of(transportDemand)).stream()
+                .allMatch(flag -> flag.contains("Transport need")));
     }
 
     @Test
@@ -341,6 +453,32 @@ class CampRecommendationEngineTest {
             Double nearestFacilityKm,
             Set<CampType> recentCampTypes
     ) {
+        return input(
+                name,
+                status,
+                smoothedRate,
+                confidence,
+                barrierShares,
+                population,
+                populationYear,
+                nearestFacilityKm,
+                recentCampTypes,
+                null
+        );
+    }
+
+    private static LocalityPlanningInput input(
+            String name,
+            LocalityNeed.Status status,
+            Double smoothedRate,
+            LocalityNeed.Confidence confidence,
+            Map<Barrier, Double> barrierShares,
+            Integer population,
+            Integer populationYear,
+            Double nearestFacilityKm,
+            Set<CampType> recentCampTypes,
+            CommunityContext context
+    ) {
         return new LocalityPlanningInput(
                 name,
                 null,
@@ -352,7 +490,62 @@ class CampRecommendationEngineTest {
                 population,
                 populationYear,
                 nearestFacilityKm,
-                recentCampTypes
+                recentCampTypes,
+                context
+        );
+    }
+
+    private static LocalityPlanningInput preferenceInput(
+            String locality,
+            SupportPreference preference
+    ) {
+        return input(
+                locality,
+                LocalityNeed.Status.OK,
+                0.8,
+                LocalityNeed.Confidence.HIGH,
+                Map.of(),
+                null,
+                null,
+                null,
+                Set.of(),
+                context(
+                        LocalityNeed.Status.OK,
+                        new SupportRequestShare(preference, 0.5)
+                )
+        );
+    }
+
+    private static LocalityPlanningInput preferenceFallbackInput(
+            String locality,
+            CommunityContext context
+    ) {
+        return input(
+                locality,
+                LocalityNeed.Status.OK,
+                0.8,
+                LocalityNeed.Confidence.HIGH,
+                Map.of(Barrier.COST, 0.5),
+                null,
+                null,
+                null,
+                Set.of(),
+                context
+        );
+    }
+
+    private static CommunityContext context(
+            LocalityNeed.Status status,
+            SupportRequestShare... supportRequests
+    ) {
+        return new CommunityContext(
+                5,
+                status,
+                null,
+                List.of(supportRequests),
+                Map.of(),
+                null,
+                null
         );
     }
 }

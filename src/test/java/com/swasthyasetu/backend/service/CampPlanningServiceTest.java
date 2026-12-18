@@ -12,7 +12,10 @@ import com.swasthyasetu.backend.planning.CampRecommendation;
 import com.swasthyasetu.backend.repository.HealthCampRepository;
 import com.swasthyasetu.backend.repository.HealthcareResourceRepository;
 import com.swasthyasetu.backend.repository.LocalityRepository;
+import com.swasthyasetu.backend.scoring.CommunityContext;
 import com.swasthyasetu.backend.scoring.LocalityNeed;
+import com.swasthyasetu.backend.scoring.SupportRequestShare;
+import com.swasthyasetu.backend.SupportPreference;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -223,6 +226,51 @@ class CampPlanningServiceTest {
     }
 
     @Test
+    void passesCommunityContextIntoBlendedFitAndReportsBlendFallbackCounts() {
+        LocalityEntity blended = locality("Blended", null, null, null, null);
+        LocalityEntity fallback = locality("Fallback", null, null, null, null);
+        CommunityContext context = new CommunityContext(
+                5,
+                LocalityNeed.Status.OK,
+                null,
+                List.of(
+                        new SupportRequestShare(SupportPreference.MOBILE_MEDICAL_CAMPS, 0.25),
+                        new SupportRequestShare(SupportPreference.BETTER_TRANSPORT, 0.20)
+                ),
+                Map.of(),
+                null,
+                null
+        );
+        CampPlanningServiceFixture fixture = fixture(
+                List.of(blended, fallback),
+                List.of(
+                        view(blended, 0.8, Map.of(Barrier.DISTANCE, 0.5), context),
+                        view(fallback, 0.7, Map.of(Barrier.DISTANCE, 0.5))
+                ),
+                List.of(),
+                List.of(),
+                false
+        );
+
+        CampPlanningResult result = fixture.service().recommend(2, false);
+
+        assertEquals(0.32, result.recommendations().stream()
+                .filter(recommendation -> recommendation.locality().equals("Blended"))
+                .findFirst().orElseThrow().priority(), 0.000001);
+        assertEquals(0.35, result.recommendations().stream()
+                .filter(recommendation -> recommendation.locality().equals("Fallback"))
+                .findFirst().orElseThrow().priority(), 0.000001);
+        assertTrue(result.assumptions().contains(
+                "Camp fit used 0.6 barrier / 0.4 Q7 preference blending for 1 localities "
+                        + "and barrier-only fit for 1 localities."));
+        assertTrue(result.assumptions().stream()
+                .anyMatch(assumption -> assumption.contains("top three support requests")));
+        assertTrue(result.nonCampNeeds().stream()
+                .anyMatch(need -> need.contains("Blended")
+                        && need.contains("better transportation")));
+    }
+
+    @Test
     void nullIncludeDemoUsesConfiguredDefault() {
         LocalityEntity locality = locality("Default", null, null, null, null);
         CampPlanningServiceFixture fixture = fixture(
@@ -277,6 +325,15 @@ class CampPlanningServiceTest {
             double rate,
             Map<Barrier, Double> barrierShares
     ) {
+        return view(locality, rate, barrierShares, null);
+    }
+
+    private static NeedAnalyticsService.LocalityNeedView view(
+            LocalityEntity locality,
+            double rate,
+            Map<Barrier, Double> barrierShares,
+            CommunityContext context
+    ) {
         LocalityNeed need = new LocalityNeed(
                 LocalityNeed.Status.OK,
                 5,
@@ -294,7 +351,8 @@ class CampPlanningServiceTest {
                 locality.getName(),
                 locality.getLatitude(),
                 locality.getLongitude(),
-                need
+                need,
+                context
         );
     }
 

@@ -103,7 +103,8 @@ class CampPlanningControllerTest {
                 List.of(
                         "Facility distance is straight-line Haversine distance, not routed travel time.",
                         "Population is unknown for 1 of 1 localities (treated as weight 1.0)."
-                )
+                ),
+                List.of("Avalahalli has significant demand for better transportation (a non-camp need).")
         );
         when(authService.isValidBearerToken("Bearer ngo")).thenReturn(true);
         when(authService.requireRole("Bearer ngo", Set.of("NGO", "ADMIN")))
@@ -124,6 +125,8 @@ class CampPlanningControllerTest {
                 .andExpect(jsonPath("$.recommendations[0].campType")
                         .value("GENERAL_MOBILE"))
                 .andExpect(jsonPath("$.recommendations[0].priority").value(0.75))
+                .andExpect(jsonPath("$.nonCampNeeds[0]")
+                        .value("Avalahalli has significant demand for better transportation (a non-camp need)."))
                 .andExpect(jsonPath("$.assumptions[0]")
                         .value("Facility distance is straight-line Haversine distance, not routed travel time."));
 

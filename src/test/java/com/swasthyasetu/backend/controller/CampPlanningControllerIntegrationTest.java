@@ -132,8 +132,9 @@ class CampPlanningControllerIntegrationTest {
                             .value(containsString("Haversine")))
                     .andExpect(jsonPath("$.assumptions[1]")
                             .value(containsString("Population is unknown for")))
-                    .andExpect(jsonPath("$.assumptions[2]")
-                            .value(containsString("approximate census estimates")));
+                    .andExpect(jsonPath("$.assumptions[4]")
+                            .value(containsString("approximate census estimates")))
+                    .andExpect(jsonPath("$.nonCampNeeds").isArray());
         }
     }
 }
