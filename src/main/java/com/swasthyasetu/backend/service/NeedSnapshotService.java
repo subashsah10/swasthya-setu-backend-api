@@ -48,15 +48,24 @@ public class NeedSnapshotService {
     }
 
     public void takeSnapshot(LocalDate asOf) {
-        takeSnapshot(asOf, false);
-        takeSnapshot(asOf, true);
+        List<LocalityEntity> localities = localityRepository.findByActiveTrue();
+        takeSnapshot(asOf, false, localities);
+        takeSnapshot(asOf, true, localities);
     }
 
     public void takeSnapshot(LocalDate asOf, boolean demoData) {
+        takeSnapshot(asOf, demoData, localityRepository.findByActiveTrue());
+    }
+
+    private void takeSnapshot(
+            LocalDate asOf,
+            boolean demoData,
+            List<LocalityEntity> localities
+    ) {
         Instant endOfAsOf = asOf.atTime(LocalTime.MAX).toInstant(ZoneOffset.UTC);
         List<SurveyEntity> surveys = surveyRepository.findV2Surveys(null, endOfAsOf, demoData);
         double prior = pooledPrior(surveys, endOfAsOf);
-        for (LocalityEntity locality : localityRepository.findByActiveTrue()) {
+        for (LocalityEntity locality : localities) {
             List<SurveyEntity> localSurveys = surveys.stream()
                     .filter(survey -> survey.getLocality() != null
                             && survey.getLocality().equalsIgnoreCase(locality.getName()))
@@ -94,13 +103,43 @@ public class NeedSnapshotService {
     }
 
     public void ensureLazySnapshot() {
-        LocalDate latestDate = snapshotRepository.findAll().stream()
-                .map(NeedSnapshotEntity::getSnapshotDate)
-                .max(LocalDate::compareTo)
-                .orElse(null);
-        if (latestDate == null || latestDate.isBefore(LocalDate.now(ZoneOffset.UTC).minusDays(1))) {
-            takeSnapshot(LocalDate.now(ZoneOffset.UTC));
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        Instant staleBefore = Instant.now().minus(java.time.Duration.ofHours(24));
+        List<NeedSnapshotEntity> snapshots = snapshotRepository.findAll();
+        List<LocalityEntity> activeLocalities = localityRepository.findByActiveTrue();
+
+        for (boolean demoData : List.of(false, true)) {
+            List<LocalityEntity> missingLocalities = activeLocalities.stream()
+                    .filter(locality -> needsSnapshot(
+                            locality.getName(), demoData, today, staleBefore, snapshots))
+                    .toList();
+            if (!missingLocalities.isEmpty()) {
+                takeSnapshot(today, demoData, missingLocalities);
+            }
         }
+    }
+
+    private static boolean needsSnapshot(
+            String locality,
+            boolean demoData,
+            LocalDate today,
+            Instant staleBefore,
+            List<NeedSnapshotEntity> snapshots
+    ) {
+        List<NeedSnapshotEntity> localitySnapshots = snapshots.stream()
+                .filter(snapshot -> snapshot.isDemoData() == demoData)
+                .filter(snapshot -> snapshot.getLocality() != null
+                        && snapshot.getLocality().equalsIgnoreCase(locality))
+                .toList();
+        boolean hasSnapshotToday = localitySnapshots.stream()
+                .anyMatch(snapshot -> today.equals(snapshot.getSnapshotDate()));
+        boolean latestIsStale = localitySnapshots.stream()
+                .map(NeedSnapshotEntity::getCreatedAt)
+                .filter(createdAt -> createdAt != null)
+                .max(Instant::compareTo)
+                .map(createdAt -> createdAt.isBefore(staleBefore))
+                .orElse(true);
+        return !hasSnapshotToday || latestIsStale;
     }
 
     private double pooledPrior(List<SurveyEntity> surveys, Instant now) {

@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -41,6 +42,7 @@ public class DemoDataService {
                 .filter(survey -> Boolean.TRUE.equals(survey.getDemoData()))
                 .toList();
         surveyRepository.deleteAll(existingDemoSurveys);
+        surveyRepository.flush();
 
         List<LocalityEntity> localities = ensureDemoLocalities();
         ensureVerifiedDemoResources(localities.get(0));
@@ -154,6 +156,7 @@ public class DemoDataService {
 
     private List<SurveyEntity> createV2DemoSurveys(List<LocalityEntity> localities) {
         Random random = new Random(42);
+        List<Barrier> allBarriers = List.of(Barrier.values());
         Map<String, Profile> profiles = Map.of(
                 "Avalahalli", new Profile(0.15, List.of(Barrier.COST)),
                 "Yelahanka", new Profile(0.25, List.of(Barrier.DISTANCE_TRANSPORT)),
@@ -188,7 +191,20 @@ public class DemoDataService {
                         survey.setCareOutcome(
                                 random.nextDouble() < 0.60
                                         ? CareOutcome.NOT_RECEIVED : CareOutcome.DELAYED);
-                        survey.setBarriers(Set.copyOf(profile.barriers()));
+                                        Barrier primaryBarrier = random.nextDouble() < 0.70
+                                                ? profile.barriers().get(
+                                                        random.nextInt(profile.barriers().size()))
+                                                : allBarriers.get(random.nextInt(allBarriers.size()));
+                                        Set<Barrier> barriers = new HashSet<>();
+                                        barriers.add(primaryBarrier);
+                                        if (random.nextDouble() < 0.25) {
+                                            List<Barrier> secondBarrierOptions = allBarriers.stream()
+                                                    .filter(barrier -> barrier != primaryBarrier)
+                                                    .toList();
+                                            barriers.add(secondBarrierOptions.get(
+                                                    random.nextInt(secondBarrierOptions.size())));
+                                        }
+                                        survey.setBarriers(Set.copyOf(barriers));
                         survey.setProblem("Household healthcare need");
                     } else {
                         survey.setCareOutcome(CareOutcome.ON_TIME);
