@@ -19,6 +19,8 @@ public class LocalityEntity {
 
     private Double latitude;
     private Double longitude;
+    private Integer population;
+    private Integer populationYear;
     private boolean demoData = false;
     private boolean active = true;
 
@@ -32,6 +34,12 @@ public class LocalityEntity {
     public void setLatitude(Double latitude) { this.latitude = latitude; }
     public Double getLongitude() { return longitude; }
     public void setLongitude(Double longitude) { this.longitude = longitude; }
+    public Integer getPopulation() { return population; }
+    public void setPopulation(Integer population) { this.population = population; }
+    public Integer getPopulationYear() { return populationYear; }
+    public void setPopulationYear(Integer populationYear) {
+        this.populationYear = populationYear;
+    }
     public boolean isDemoData() { return demoData; }
     public void setDemoData(boolean demoData) { this.demoData = demoData; }
     public boolean isActive() { return active; }

@@ -1,5 +1,6 @@
 package com.swasthyasetu.backend.controller;
 
+import com.swasthyasetu.backend.CampStatus;
 import com.swasthyasetu.backend.HealthCampEntity;
 import com.swasthyasetu.backend.repository.HealthCampRepository;
 import com.swasthyasetu.backend.service.AuditService;
@@ -68,6 +69,9 @@ public class HealthCampController {
             return ResponseEntity.badRequest().body(
                     Map.of("error", "title and locality are required")
             );
+        }
+        if (camp.getStatus() == null) {
+            camp.setStatus(CampStatus.PLANNED);
         }
         camp.setDemoData(false);
         HealthCampEntity saved = campRepository.save(camp);

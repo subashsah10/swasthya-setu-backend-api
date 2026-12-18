@@ -1,6 +1,9 @@
 package com.swasthyasetu.backend;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.Column;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -23,6 +26,12 @@ public class HealthCampEntity {
     private String timeSlot;
     private String venue;
     private String description;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "camp_type", length = 30)
+    private CampType campType;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private CampStatus status = CampStatus.PLANNED;
     private boolean active = true;
     private boolean demoData = false;
 
@@ -46,6 +55,10 @@ public class HealthCampEntity {
     public void setVenue(String venue) { this.venue = venue; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+    public CampType getCampType() { return campType; }
+    public void setCampType(CampType campType) { this.campType = campType; }
+    public CampStatus getStatus() { return status; }
+    public void setStatus(CampStatus status) { this.status = status; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
     public boolean isDemoData() { return demoData; }
