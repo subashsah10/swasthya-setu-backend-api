@@ -1,6 +1,7 @@
 package com.swasthyasetu.backend.controller;
 
 import com.swasthyasetu.backend.PostgresTestBase;
+import com.swasthyasetu.backend.service.NeedSnapshotService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,6 +11,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,6 +31,9 @@ class SurveyFlowPostgresTest extends PostgresTestBase {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private NeedSnapshotService snapshotService;
 
     @BeforeEach
     void resetDatabase() {
@@ -53,6 +59,8 @@ class SurveyFlowPostgresTest extends PostgresTestBase {
                             .content(submission(UUID.randomUUID().toString())))
                     .andExpect(status().isOk());
         }
+
+        snapshotService.takeSnapshot(LocalDate.now(ZoneOffset.UTC), false);
 
         mockMvc.perform(get("/api/v2/analytics/localities"))
                 .andExpect(status().isOk())
