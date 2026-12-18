@@ -1,9 +1,11 @@
 package com.swasthyasetu.backend;
 
 import com.swasthyasetu.backend.repository.SurveyRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
@@ -21,8 +23,24 @@ class V2PostgresTest extends PostgresTestBase {
     private MockMvc mockMvc;
     @Autowired
     private SurveyRepository surveyRepository;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    @BeforeEach
+    void resetDatabase() {
+        jdbcTemplate.update(
+                "delete from survey_barriers where survey_id in "
+                        + "(select id from surveys where locality = 'Avalahalli')");
+        jdbcTemplate.update("delete from surveys where locality = 'Avalahalli'");
+        jdbcTemplate.update("delete from need_snapshots where locality = 'Avalahalli'");
+        jdbcTemplate.update("delete from localities where name = 'Avalahalli'");
+        jdbcTemplate.update(
+                "insert into localities (name, demo_data, active) "
+                        + "values ('Avalahalli', false, true)"
+        );
+    }
 
     @Test
     void postsSurveysAndReadsAnalyticsAndTrend() throws Exception {
