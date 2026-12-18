@@ -1,6 +1,8 @@
 package com.swasthyasetu.backend;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.BatchSize;
+
 import java.time.LocalDateTime;
 import java.time.Instant;
 import java.security.SecureRandom;
@@ -46,13 +48,32 @@ public class SurveyEntity {
     private CareOutcome careOutcome;
     @Column(name = "travel_minutes")
     private Integer travelMinutes;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "travel_time_band", length = 20)
+    private TravelTimeBand travelTimeBand;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "support_preference", length = 30)
+    private SupportPreference supportPreference;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "knows_free_services", length = 10)
+    private KnowsFreeServices knowsFreeServices;
     @Column(name = "client_submission_id", length = 64)
     private String clientSubmissionId;
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "survey_barriers", joinColumns = @JoinColumn(name = "survey_id"))
     @Enumerated(EnumType.STRING)
     @Column(name = "barrier", nullable = false, length = 30)
+    @BatchSize(size = 64)
     private Set<Barrier> barriers = new HashSet<>();
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(
+            name = "survey_nearby_facilities",
+            joinColumns = @JoinColumn(name = "survey_id")
+    )
+    @Enumerated(EnumType.STRING)
+    @Column(name = "facility_type", nullable = false, length = 30)
+    @BatchSize(size = 64)
+    private Set<NearbyFacility> nearbyFacilities = new HashSet<>();
 
     // Default constructor required by JPA
     public SurveyEntity() {}
@@ -182,6 +203,21 @@ public class SurveyEntity {
     public Integer getTravelMinutes() { return travelMinutes; }
     public void setTravelMinutes(Integer travelMinutes) { this.travelMinutes = travelMinutes; }
 
+    public TravelTimeBand getTravelTimeBand() { return travelTimeBand; }
+    public void setTravelTimeBand(TravelTimeBand travelTimeBand) {
+        this.travelTimeBand = travelTimeBand;
+    }
+
+    public SupportPreference getSupportPreference() { return supportPreference; }
+    public void setSupportPreference(SupportPreference supportPreference) {
+        this.supportPreference = supportPreference;
+    }
+
+    public KnowsFreeServices getKnowsFreeServices() { return knowsFreeServices; }
+    public void setKnowsFreeServices(KnowsFreeServices knowsFreeServices) {
+        this.knowsFreeServices = knowsFreeServices;
+    }
+
     public String getClientSubmissionId() { return clientSubmissionId; }
     public void setClientSubmissionId(String clientSubmissionId) {
         this.clientSubmissionId = clientSubmissionId;
@@ -190,5 +226,12 @@ public class SurveyEntity {
     public Set<Barrier> getBarriers() { return barriers; }
     public void setBarriers(Set<Barrier> barriers) {
         this.barriers = barriers == null ? new HashSet<>() : barriers;
+    }
+
+    public Set<NearbyFacility> getNearbyFacilities() { return nearbyFacilities; }
+    public void setNearbyFacilities(Set<NearbyFacility> nearbyFacilities) {
+        this.nearbyFacilities = nearbyFacilities == null
+                ? new HashSet<>()
+                : nearbyFacilities;
     }
 }

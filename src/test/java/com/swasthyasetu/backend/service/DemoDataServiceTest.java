@@ -1,8 +1,12 @@
 package com.swasthyasetu.backend.service;
 
 import com.swasthyasetu.backend.Barrier;
+import com.swasthyasetu.backend.KnowsFreeServices;
 import com.swasthyasetu.backend.LocalityEntity;
+import com.swasthyasetu.backend.NearbyFacility;
 import com.swasthyasetu.backend.SurveyEntity;
+import com.swasthyasetu.backend.SupportPreference;
+import com.swasthyasetu.backend.TravelTimeBand;
 import com.swasthyasetu.backend.repository.HealthcareResourceRepository;
 import com.swasthyasetu.backend.repository.LocalityRepository;
 import com.swasthyasetu.backend.repository.SurveyRepository;
@@ -69,6 +73,24 @@ class DemoDataServiceTest {
                 saved.stream().filter(s -> Integer.valueOf(2).equals(s.getSchemaVersion()))
                         .count());
         assertEquals(v2BarrierSets(saved), v2BarrierSets(repeated));
+        assertEquals(v2ContextFields(saved), v2ContextFields(repeated));
+        assertTrue(saved.stream()
+                .filter(survey -> Integer.valueOf(2).equals(survey.getSchemaVersion()))
+                .allMatch(survey -> survey.getTravelTimeBand() != null
+                        && survey.getNearbyFacilities() != null
+                        && !survey.getNearbyFacilities().isEmpty()
+                        && survey.getSupportPreference() != null
+                        && survey.getKnowsFreeServices() != null));
+        assertTrue(saved.stream()
+                .anyMatch(survey -> Integer.valueOf(2).equals(survey.getSchemaVersion())
+                        && Boolean.FALSE.equals(survey.getNeededCare())));
+        assertTrue(saved.stream()
+                .filter(survey -> Integer.valueOf(2).equals(survey.getSchemaVersion()))
+                .filter(survey -> Boolean.FALSE.equals(survey.getNeededCare()))
+                .allMatch(survey -> survey.getTravelTimeBand() != null
+                        && !survey.getNearbyFacilities().isEmpty()
+                        && survey.getSupportPreference() != null
+                        && survey.getKnowsFreeServices() != null));
 
         NeedScoringEngine engine = new NeedScoringEngine(scoringProperties());
         Instant now = Instant.now();
@@ -103,6 +125,25 @@ class DemoDataServiceTest {
                 .map(SurveyEntity::getBarriers)
                 .collect(Collectors.toList());
     }
+
+    private static List<ContextFields> v2ContextFields(List<SurveyEntity> surveys) {
+        return surveys.stream()
+                .filter(survey -> Integer.valueOf(2).equals(survey.getSchemaVersion()))
+                .map(survey -> new ContextFields(
+                        survey.getTravelTimeBand(),
+                        survey.getNearbyFacilities(),
+                        survey.getSupportPreference(),
+                        survey.getKnowsFreeServices()
+                ))
+                .toList();
+    }
+
+    private record ContextFields(
+            TravelTimeBand travelTimeBand,
+            Set<NearbyFacility> nearbyFacilities,
+            SupportPreference supportPreference,
+            KnowsFreeServices knowsFreeServices
+    ) {}
 
     private static NeedScoringProperties scoringProperties() {
         NeedScoringProperties properties = new NeedScoringProperties();
