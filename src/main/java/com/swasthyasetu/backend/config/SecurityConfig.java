@@ -60,6 +60,8 @@ public class SecurityConfig {
                                 "/api/auth/login",
                                 "/api/v2/surveys"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/change-password")
+                        .hasAnyRole("NGO", "ADMIN")
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/surveys").permitAll()
                         .requestMatchers("/api/analytics/export/**")

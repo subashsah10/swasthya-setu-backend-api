@@ -62,6 +62,28 @@ public class AuthService {
                 ));
     }
 
+    public PasswordChangeResult changePassword(
+            String email,
+            String currentPassword,
+            String newPassword
+    ) {
+        if (email == null || currentPassword == null || newPassword == null) {
+            return PasswordChangeResult.INVALID_CURRENT_PASSWORD;
+        }
+        Optional<NgoUserEntity> user = ngoUserRepository.findByEmailIgnoreCase(email.trim());
+        if (user.isEmpty() || !verifyPassword(currentPassword, user.get().getPasswordHash())) {
+            return PasswordChangeResult.INVALID_CURRENT_PASSWORD;
+        }
+        if (currentPassword.equals(newPassword)) {
+            return PasswordChangeResult.SAME_PASSWORD;
+        }
+
+        user.get().setPasswordHash(hashPassword(newPassword));
+        ngoUserRepository.save(user.get());
+        // Tokens are stateless and remain valid until their normal expiration.
+        return PasswordChangeResult.UPDATED;
+    }
+
     public String hashPassword(String password) {
         if (password == null) {
             throw new IllegalArgumentException("Password cannot be null");
@@ -72,6 +94,10 @@ public class AuthService {
         byte[] hash = derivePasswordHash(password, salt, PASSWORD_ITERATIONS);
         return PASSWORD_ALGORITHM + "$" + PASSWORD_ITERATIONS + "$"
                 + encode(salt) + "$" + encode(hash);
+    }
+
+    public boolean matchesPassword(String password, String encodedHash) {
+        return password != null && verifyPassword(password, encodedHash);
     }
 
     public boolean isValidBearerToken(String authorizationHeader) {
@@ -243,4 +269,10 @@ public class AuthService {
     ) {}
 
     public record TokenClaims(String email, String role) {}
+
+    public enum PasswordChangeResult {
+        UPDATED,
+        INVALID_CURRENT_PASSWORD,
+        SAME_PASSWORD
+    }
 }
