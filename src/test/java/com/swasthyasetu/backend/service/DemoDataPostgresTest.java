@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DemoDataPostgresTest extends PostgresTestBase {
 
@@ -50,5 +51,17 @@ class DemoDataPostgresTest extends PostgresTestBase {
                         + "where name like '[Demo] Verified Resource Fixture %'",
                 Integer.class
         ));
+        assertEquals(0, jdbcTemplate.queryForObject(
+                "select count(*) from surveys where demo_data = true and schema_version = 2 "
+                        + "and (travel_time_band is null or support_preference is null "
+                        + "or knows_free_services is null)",
+                Integer.class
+        ));
+        assertTrue(jdbcTemplate.queryForObject(
+                "select count(*) from survey_nearby_facilities nf "
+                        + "join surveys s on s.id = nf.survey_id "
+                        + "where s.demo_data = true and s.schema_version = 2",
+                Integer.class
+        ) > 0);
     }
 }

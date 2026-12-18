@@ -145,7 +145,9 @@ public final class CampRecommendationEngine {
         }
         return switch (barrier) {
             case COST -> CampType.FREE_SCREENING;
-            case DISTANCE_TRANSPORT, NO_FACILITY, LONG_WAIT -> CampType.GENERAL_MOBILE;
+            case DISTANCE, DISTANCE_TRANSPORT, NO_FACILITY, LONG_WAIT ->
+                    CampType.GENERAL_MOBILE;
+            case TRANSPORT -> null;
             case LANGUAGE, DONT_KNOW_WHERE, FEAR_STIGMA -> CampType.AWARENESS_OUTREACH;
             case OTHER -> null;
         };
@@ -225,6 +227,8 @@ public final class CampRecommendationEngine {
     private static String barrierLabel(Barrier barrier) {
         return switch (barrier) {
             case COST -> "cost";
+            case DISTANCE -> "distance";
+            case TRANSPORT -> "transportation";
             case DISTANCE_TRANSPORT -> "distance or transportation";
             case NO_FACILITY -> "lack of nearby facilities";
             case LONG_WAIT -> "long wait times";

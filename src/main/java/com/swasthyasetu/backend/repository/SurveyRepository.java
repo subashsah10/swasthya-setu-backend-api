@@ -81,4 +81,73 @@ public interface SurveyRepository extends JpaRepository<SurveyEntity, Long> {
         }
         return findV2SurveysBounded(from, to, includeDemo);
     }
+
+    @Query("""
+            select distinct s from SurveyEntity s
+            left join fetch s.nearbyFacilities
+            where s.schemaVersion = 2
+              and s.reviewStatus = 'APPROVED'
+              and (:includeDemo = true or coalesce(s.demoData, false) = false)
+            """)
+    List<SurveyEntity> findApprovedV2ForContextNoBounds(
+            @Param("includeDemo") boolean includeDemo
+    );
+
+    @Query("""
+            select distinct s from SurveyEntity s
+            left join fetch s.nearbyFacilities
+            where s.schemaVersion = 2
+              and s.reviewStatus = 'APPROVED'
+              and s.createdAt >= :from
+              and (:includeDemo = true or coalesce(s.demoData, false) = false)
+            """)
+    List<SurveyEntity> findApprovedV2ForContextFrom(
+            @Param("from") Instant from,
+            @Param("includeDemo") boolean includeDemo
+    );
+
+    @Query("""
+            select distinct s from SurveyEntity s
+            left join fetch s.nearbyFacilities
+            where s.schemaVersion = 2
+              and s.reviewStatus = 'APPROVED'
+              and s.createdAt <= :to
+              and (:includeDemo = true or coalesce(s.demoData, false) = false)
+            """)
+    List<SurveyEntity> findApprovedV2ForContextTo(
+            @Param("to") Instant to,
+            @Param("includeDemo") boolean includeDemo
+    );
+
+    @Query("""
+            select distinct s from SurveyEntity s
+            left join fetch s.nearbyFacilities
+            where s.schemaVersion = 2
+              and s.reviewStatus = 'APPROVED'
+              and s.createdAt >= :from
+              and s.createdAt <= :to
+              and (:includeDemo = true or coalesce(s.demoData, false) = false)
+            """)
+    List<SurveyEntity> findApprovedV2ForContextBounded(
+            @Param("from") Instant from,
+            @Param("to") Instant to,
+            @Param("includeDemo") boolean includeDemo
+    );
+
+    default List<SurveyEntity> findApprovedV2ForContext(
+            Instant from,
+            Instant to,
+            boolean includeDemo
+    ) {
+        if (from == null && to == null) {
+            return findApprovedV2ForContextNoBounds(includeDemo);
+        }
+        if (from != null && to == null) {
+            return findApprovedV2ForContextFrom(from, includeDemo);
+        }
+        if (from == null) {
+            return findApprovedV2ForContextTo(to, includeDemo);
+        }
+        return findApprovedV2ForContextBounded(from, to, includeDemo);
+    }
 }

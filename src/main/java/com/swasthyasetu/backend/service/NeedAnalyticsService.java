@@ -6,6 +6,9 @@ import com.swasthyasetu.backend.LocalityEntity;
 import com.swasthyasetu.backend.SurveyEntity;
 import com.swasthyasetu.backend.repository.LocalityRepository;
 import com.swasthyasetu.backend.repository.SurveyRepository;
+import com.swasthyasetu.backend.scoring.CommunityContext;
+import com.swasthyasetu.backend.scoring.CommunityContextInput;
+import com.swasthyasetu.backend.scoring.CommunityContextSummarizer;
 import com.swasthyasetu.backend.scoring.LocalityNeed;
 import com.swasthyasetu.backend.scoring.NeedScoringEngine;
 import com.swasthyasetu.backend.scoring.NeedScoringProperties;
@@ -30,6 +33,8 @@ public class NeedAnalyticsService {
     private final LocalityRepository localityRepository;
     private final NeedScoringProperties properties;
     private final NeedScoringEngine engine;
+    private final CommunityContextSummarizer communityContextSummarizer =
+            new CommunityContextSummarizer();
 
     public NeedAnalyticsService(
             SurveyRepository surveyRepository,
@@ -66,7 +71,9 @@ public class NeedAnalyticsService {
                         new LocalityNeed(
                                 LocalityNeed.Status.INSUFFICIENT_DATA, 0,
                                 null, null, null, null, null, null, null, null, null
-                        )
+                        ),
+                        communityContextSummarizer.summarize(
+                                List.of(), properties.getMinResponses())
                 ));
     }
 
@@ -112,6 +119,8 @@ public class NeedAnalyticsService {
         Instant from = fromDate == null ? null : fromDate.atStartOfDay().toInstant(ZoneOffset.UTC);
         Instant to = toDate == null ? null : toDate.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
         List<SurveyEntity> surveys = surveyRepository.findV2Surveys(from, to, includeDemo);
+        List<SurveyEntity> contextSurveys =
+                surveyRepository.findApprovedV2ForContext(from, to, includeDemo);
         double prior = pooledPrior(surveys, now);
         if (surveys.isEmpty()) prior = properties.getFallbackPrior();
 
@@ -128,6 +137,21 @@ public class NeedAnalyticsService {
                 ).add(survey);
             }
         }
+        Map<String, List<CommunityContextInput>> contextByLocality = new LinkedHashMap<>();
+        for (SurveyEntity survey : contextSurveys) {
+            if (survey.getLocality() == null) {
+                continue;
+            }
+            String localityKey = survey.getLocality().toLowerCase(Locale.ROOT);
+            contextByLocality.computeIfAbsent(localityKey, ignored -> new ArrayList<>())
+                    .add(new CommunityContextInput(
+                            survey.getKnowsFreeServices(),
+                            survey.getSupportPreference(),
+                            survey.getNearbyFacilities(),
+                            survey.getTravelTimeBand(),
+                            survey.getTravelMinutes()
+                    ));
+        }
 
         List<LocalityNeedView> views = new ArrayList<>();
         for (LocalityEntity locality : active) {
@@ -142,7 +166,12 @@ public class NeedAnalyticsService {
                     locality.getName(),
                     locality.getLatitude(),
                     locality.getLongitude(),
-                    need
+                    need,
+                    communityContextSummarizer.summarize(
+                            contextByLocality.getOrDefault(
+                                    locality.getName().toLowerCase(Locale.ROOT), List.of()),
+                            properties.getMinResponses()
+                    )
             ));
         }
         return views;
@@ -199,6 +228,16 @@ public class NeedAnalyticsService {
             String name,
             Double latitude,
             Double longitude,
-            LocalityNeed need
-    ) {}
+            LocalityNeed need,
+            CommunityContext context
+    ) {
+        public LocalityNeedView(
+                String name,
+                Double latitude,
+                Double longitude,
+                LocalityNeed need
+        ) {
+            this(name, latitude, longitude, need, null);
+        }
+    }
 }

@@ -75,6 +75,52 @@ class CampRecommendationEngineTest {
     }
 
     @Test
+    void mapsDistanceAndLegacyBarrierToMobileAndExcludesTransportOnlyNeed() {
+        LocalityPlanningInput distance = input(
+                "Distance",
+                LocalityNeed.Status.OK,
+                0.6,
+                LocalityNeed.Confidence.HIGH,
+                Map.of(Barrier.DISTANCE, 1.0),
+                null,
+                null,
+                null,
+                Set.of()
+        );
+        LocalityPlanningInput legacyDistance = input(
+                "Legacy Distance",
+                LocalityNeed.Status.OK,
+                0.5,
+                LocalityNeed.Confidence.HIGH,
+                Map.of(Barrier.DISTANCE_TRANSPORT, 1.0),
+                null,
+                null,
+                null,
+                Set.of()
+        );
+        LocalityPlanningInput transportOnly = input(
+                "Transport",
+                LocalityNeed.Status.OK,
+                0.9,
+                LocalityNeed.Confidence.HIGH,
+                Map.of(Barrier.TRANSPORT, 1.0),
+                null,
+                null,
+                null,
+                Set.of()
+        );
+
+        List<CampRecommendation> recommendations =
+                engine.recommend(List.of(distance, legacyDistance, transportOnly), 3);
+
+        assertEquals(List.of("Distance", "Legacy Distance"),
+                recommendations.stream().map(CampRecommendation::locality).toList());
+        assertTrue(recommendations.stream()
+                .allMatch(recommendation ->
+                        recommendation.campType() == CampType.GENERAL_MOBILE));
+    }
+
+    @Test
     void selectsAtMostOneCampPerLocalityAndUsesDeterministicTypeTieBreak() {
         LocalityPlanningInput locality = input(
                 "Avalahalli",

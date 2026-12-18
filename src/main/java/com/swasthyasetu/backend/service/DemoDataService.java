@@ -3,8 +3,12 @@ package com.swasthyasetu.backend.service;
 import com.swasthyasetu.backend.Barrier;
 import com.swasthyasetu.backend.CareOutcome;
 import com.swasthyasetu.backend.HealthcareResourceEntity;
+import com.swasthyasetu.backend.KnowsFreeServices;
 import com.swasthyasetu.backend.LocalityEntity;
+import com.swasthyasetu.backend.NearbyFacility;
 import com.swasthyasetu.backend.SurveyEntity;
+import com.swasthyasetu.backend.SupportPreference;
+import com.swasthyasetu.backend.TravelTimeBand;
 import com.swasthyasetu.backend.repository.HealthcareResourceRepository;
 import com.swasthyasetu.backend.repository.LocalityRepository;
 import com.swasthyasetu.backend.repository.SurveyRepository;
@@ -13,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -158,16 +163,35 @@ public class DemoDataService {
         Random random = new Random(42);
         List<Barrier> allBarriers = List.of(Barrier.values());
         Map<String, Profile> profiles = Map.of(
-                "Avalahalli", new Profile(0.15, List.of(Barrier.COST)),
-                "Yelahanka", new Profile(0.25, List.of(Barrier.DISTANCE_TRANSPORT)),
+                "Avalahalli", new Profile(
+                        0.15, List.of(Barrier.COST), TravelTimeBand.FROM_15_TO_30, false),
+                "Yelahanka", new Profile(
+                        0.25, List.of(Barrier.DISTANCE, Barrier.TRANSPORT),
+                        TravelTimeBand.UNDER_15, false),
                 "Harohalli", new Profile(
-                        0.60, List.of(Barrier.NO_FACILITY, Barrier.DISTANCE_TRANSPORT)),
+                        0.60,
+                        List.of(Barrier.NO_FACILITY, Barrier.DISTANCE, Barrier.TRANSPORT),
+                        TravelTimeBand.OVER_60,
+                        true),
                 "Whitefield", new Profile(
-                        0.30, List.of(Barrier.LONG_WAIT, Barrier.COST)),
+                        0.30,
+                        List.of(Barrier.LONG_WAIT, Barrier.COST),
+                        TravelTimeBand.UNDER_15,
+                        false),
                 "Kengeri", new Profile(
-                        0.45, List.of(Barrier.COST, Barrier.LANGUAGE)),
+                        0.45,
+                        List.of(Barrier.COST, Barrier.LANGUAGE),
+                        TravelTimeBand.FROM_15_TO_30,
+                        false),
                 "Devanahalli", new Profile(
-                        0.55, List.of(Barrier.DISTANCE_TRANSPORT, Barrier.DONT_KNOW_WHERE))
+                        0.55,
+                        List.of(
+                                Barrier.DISTANCE,
+                                Barrier.TRANSPORT,
+                                Barrier.DONT_KNOW_WHERE
+                        ),
+                        TravelTimeBand.FROM_31_TO_60,
+                        true)
         );
 
         List<SurveyEntity> surveys = new ArrayList<>();
@@ -191,20 +215,20 @@ public class DemoDataService {
                         survey.setCareOutcome(
                                 random.nextDouble() < 0.60
                                         ? CareOutcome.NOT_RECEIVED : CareOutcome.DELAYED);
-                                        Barrier primaryBarrier = random.nextDouble() < 0.70
-                                                ? profile.barriers().get(
-                                                        random.nextInt(profile.barriers().size()))
-                                                : allBarriers.get(random.nextInt(allBarriers.size()));
-                                        Set<Barrier> barriers = new HashSet<>();
-                                        barriers.add(primaryBarrier);
-                                        if (random.nextDouble() < 0.25) {
-                                            List<Barrier> secondBarrierOptions = allBarriers.stream()
-                                                    .filter(barrier -> barrier != primaryBarrier)
-                                                    .toList();
-                                            barriers.add(secondBarrierOptions.get(
-                                                    random.nextInt(secondBarrierOptions.size())));
-                                        }
-                                        survey.setBarriers(Set.copyOf(barriers));
+                        Barrier primaryBarrier = random.nextDouble() < 0.70
+                                ? profile.barriers().get(
+                                        random.nextInt(profile.barriers().size()))
+                                : allBarriers.get(random.nextInt(allBarriers.size()));
+                        Set<Barrier> barriers = new HashSet<>();
+                        barriers.add(primaryBarrier);
+                        if (random.nextDouble() < 0.25) {
+                            List<Barrier> secondBarrierOptions = allBarriers.stream()
+                                    .filter(barrier -> barrier != primaryBarrier)
+                                    .toList();
+                            barriers.add(secondBarrierOptions.get(
+                                    random.nextInt(secondBarrierOptions.size())));
+                        }
+                        survey.setBarriers(Set.copyOf(barriers));
                         survey.setProblem("Household healthcare need");
                     } else {
                         survey.setCareOutcome(CareOutcome.ON_TIME);
@@ -217,6 +241,10 @@ public class DemoDataService {
                     survey.setProblem("No household healthcare need");
                 }
 
+                survey.setTravelTimeBand(profile.travelTimeBand());
+                survey.setNearbyFacilities(sampleNearbyFacilities(profile, random));
+                survey.setSupportPreference(sampleSupportPreference(profile, random));
+                survey.setKnowsFreeServices(sampleFreeServicesKnowledge(profile, random));
                 int highNeedBonus = profile.unmetProbability() >= 0.45 ? 35 : 0;
                 survey.setTravelMinutes(10 + random.nextInt(111)
                         + highNeedBonus);
@@ -231,5 +259,65 @@ public class DemoDataService {
         return surveys;
     }
 
-    private record Profile(double unmetProbability, List<Barrier> barriers) {}
+    private static Set<NearbyFacility> sampleNearbyFacilities(
+            Profile profile,
+            Random random
+    ) {
+        if (random.nextDouble() < (profile.remote() ? 0.22 : 0.04)) {
+            return Set.of(NearbyFacility.NONE_NEARBY);
+        }
+        if (random.nextDouble() < (profile.remote() ? 0.16 : 0.04)) {
+            return Set.of(NearbyFacility.NOT_SURE);
+        }
+
+        List<NearbyFacility> available = new ArrayList<>(List.of(
+                NearbyFacility.GOVERNMENT_HOSPITAL,
+                NearbyFacility.PHC,
+                NearbyFacility.CHC,
+                NearbyFacility.PRIVATE_HOSPITAL_CLINIC
+        ));
+        Collections.shuffle(available, random);
+        int maxFacilities = profile.remote() ? 2 : available.size();
+        int selectedCount = 1 + random.nextInt(maxFacilities);
+        return Set.copyOf(available.subList(0, selectedCount));
+    }
+
+    private static SupportPreference sampleSupportPreference(
+            Profile profile,
+            Random random
+    ) {
+        Barrier dominantBarrier =
+                profile.barriers().get(random.nextInt(profile.barriers().size()));
+        return switch (dominantBarrier) {
+            case COST -> random.nextBoolean()
+                    ? SupportPreference.FREE_CHECKUP_CAMPS
+                    : SupportPreference.AFFORDABLE_MEDICINES;
+            case DISTANCE, DISTANCE_TRANSPORT -> SupportPreference.MOBILE_MEDICAL_CAMPS;
+            case TRANSPORT -> SupportPreference.BETTER_TRANSPORT;
+            case DONT_KNOW_WHERE, LANGUAGE, FEAR_STIGMA ->
+                    SupportPreference.AWARENESS_PROGRAMS;
+            case NO_FACILITY, LONG_WAIT -> SupportPreference.MORE_NEARBY_CENTRES;
+            case OTHER -> SupportPreference.OTHER;
+        };
+    }
+
+    private static KnowsFreeServices sampleFreeServicesKnowledge(
+            Profile profile,
+            Random random
+    ) {
+        double awarenessGapProbability = 0.15 + profile.unmetProbability() * 0.70;
+        if (random.nextDouble() >= awarenessGapProbability) {
+            return KnowsFreeServices.YES;
+        }
+        return random.nextDouble() < 0.65
+                ? KnowsFreeServices.NO
+                : KnowsFreeServices.NOT_SURE;
+    }
+
+    private record Profile(
+            double unmetProbability,
+            List<Barrier> barriers,
+            TravelTimeBand travelTimeBand,
+            boolean remote
+    ) {}
 }

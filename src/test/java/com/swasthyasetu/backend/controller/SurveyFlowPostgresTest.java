@@ -64,10 +64,16 @@ class SurveyFlowPostgresTest extends PostgresTestBase {
 
         mockMvc.perform(get("/api/v2/analytics/localities"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].context").exists())
                 .andExpect(jsonPath("$[0].name").value(LOCALITY))
                 .andExpect(jsonPath("$[0].need.status").value("OK"))
                 .andExpect(jsonPath("$[0].need.count").value(6))
                 .andExpect(jsonPath("$[0].need.band").value("CRITICAL"));
+
+        mockMvc.perform(get("/api/v2/analytics/localities/{name}", LOCALITY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.context.respondentCount").value(6))
+                .andExpect(jsonPath("$.context.status").value("OK"));
 
         mockMvc.perform(get("/api/v2/analytics/localities/{name}/trend", LOCALITY))
                 .andExpect(status().isOk())
