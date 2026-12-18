@@ -18,4 +18,18 @@ public interface NeedSnapshotRepository extends JpaRepository<NeedSnapshotEntity
             String locality,
             boolean demoData
     );
+
+    Optional<NeedSnapshotEntity>
+    findFirstByLocalityIgnoreCaseAndDemoDataAndSnapshotDateLessThanEqualOrderBySnapshotDateDesc(
+            String locality,
+            boolean demoData,
+            LocalDate snapshotDate
+    );
+
+    Optional<NeedSnapshotEntity>
+    findFirstByLocalityIgnoreCaseAndDemoDataAndSnapshotDateGreaterThanEqualOrderBySnapshotDateAsc(
+            String locality,
+            boolean demoData,
+            LocalDate snapshotDate
+    );
 }
