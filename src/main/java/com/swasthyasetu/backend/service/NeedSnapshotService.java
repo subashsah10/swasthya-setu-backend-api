@@ -161,7 +161,11 @@ public class NeedSnapshotService {
                 survey.getCreatedAt(),
                 survey.getCareOutcome(),
                 survey.getBarriers(),
-                survey.getTravelMinutes()
+                survey.getTravelMinutes() != null
+                        ? survey.getTravelMinutes()
+                        : survey.getTravelTimeBand() == null
+                                ? null
+                                : survey.getTravelTimeBand().representativeMinutes()
         );
     }
 

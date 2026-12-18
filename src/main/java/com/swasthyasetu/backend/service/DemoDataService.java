@@ -245,12 +245,11 @@ public class DemoDataService {
                 survey.setNearbyFacilities(sampleNearbyFacilities(profile, random));
                 survey.setSupportPreference(sampleSupportPreference(profile, random));
                 survey.setKnowsFreeServices(sampleFreeServicesKnowledge(profile, random));
-                int highNeedBonus = profile.unmetProbability() >= 0.45 ? 35 : 0;
-                survey.setTravelMinutes(10 + random.nextInt(111)
-                        + highNeedBonus);
-                if (survey.getTravelMinutes() > 120) {
-                    survey.setTravelMinutes(120);
-                }
+                Integer representativeMinutes =
+                        profile.travelTimeBand().representativeMinutes();
+                survey.setTravelMinutes(representativeMinutes == null
+                        ? null
+                        : representativeMinutes + random.nextInt(11) - 5);
                 survey.setSubmissionRef(
                         "DEMO-V2-" + localityIndex + "-" + i);
                 surveys.add(survey);

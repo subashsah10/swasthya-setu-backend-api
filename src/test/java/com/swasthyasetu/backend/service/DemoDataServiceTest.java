@@ -74,6 +74,7 @@ class DemoDataServiceTest {
                         .count());
         assertEquals(v2BarrierSets(saved), v2BarrierSets(repeated));
         assertEquals(v2ContextFields(saved), v2ContextFields(repeated));
+        assertEquals(v2TravelMinutes(saved), v2TravelMinutes(repeated));
         assertTrue(saved.stream()
                 .filter(survey -> Integer.valueOf(2).equals(survey.getSchemaVersion()))
                 .allMatch(survey -> survey.getTravelTimeBand() != null
@@ -81,6 +82,15 @@ class DemoDataServiceTest {
                         && !survey.getNearbyFacilities().isEmpty()
                         && survey.getSupportPreference() != null
                         && survey.getKnowsFreeServices() != null));
+        assertTrue(saved.stream()
+                .filter(survey -> Integer.valueOf(2).equals(survey.getSchemaVersion()))
+                .allMatch(survey -> {
+                    Integer representative = survey.getTravelTimeBand()
+                            .representativeMinutes();
+                    return representative == null
+                            ? survey.getTravelMinutes() == null
+                            : Math.abs(survey.getTravelMinutes() - representative) <= 5;
+                }));
         assertTrue(saved.stream()
                 .anyMatch(survey -> Integer.valueOf(2).equals(survey.getSchemaVersion())
                         && Boolean.FALSE.equals(survey.getNeededCare())));
@@ -138,12 +148,22 @@ class DemoDataServiceTest {
                 .toList();
     }
 
+    private static List<TravelFields> v2TravelMinutes(List<SurveyEntity> surveys) {
+        return surveys.stream()
+                .filter(survey -> Integer.valueOf(2).equals(survey.getSchemaVersion()))
+                .map(survey -> new TravelFields(
+                        survey.getTravelTimeBand(), survey.getTravelMinutes()))
+                .toList();
+    }
+
     private record ContextFields(
             TravelTimeBand travelTimeBand,
             Set<NearbyFacility> nearbyFacilities,
             SupportPreference supportPreference,
             KnowsFreeServices knowsFreeServices
     ) {}
+
+    private record TravelFields(TravelTimeBand travelTimeBand, Integer travelMinutes) {}
 
     private static NeedScoringProperties scoringProperties() {
         NeedScoringProperties properties = new NeedScoringProperties();

@@ -13,6 +13,8 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 import org.springframework.scheduling.annotation.EnableScheduling;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -21,6 +23,9 @@ import java.util.List;
 @ConfigurationPropertiesScan
 @EnableScheduling
 public class SwasthyaSetuBackendApplication {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(SwasthyaSetuBackendApplication.class);
 
     public static void main(String[] args) {
         SpringApplication.run(SwasthyaSetuBackendApplication.class, args);
@@ -82,6 +87,19 @@ public class SwasthyaSetuBackendApplication {
                     "ADMIN",
                     adminPassword
             );
+
+            for (String email : List.of(
+                    "ngo@swasthyasetu.org",
+                    "admin@swasthyasetu.org"
+            )) {
+                ngoUserRepository.findByEmailIgnoreCase(email)
+                        .filter(user -> authService.matchesPassword(
+                                "admin123", user.getPasswordHash()))
+                        .ifPresent(user -> log.error(
+                                "Seeded account {} retains an insecure default credential",
+                                user.getEmail()
+                        ));
+            }
         };
     }
 
