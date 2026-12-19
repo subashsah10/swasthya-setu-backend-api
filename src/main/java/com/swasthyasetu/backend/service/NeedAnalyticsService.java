@@ -100,6 +100,7 @@ public class NeedAnalyticsService {
                 .max(Map.Entry.comparingByValue())
                 .map(Map.Entry::getKey).orElse(null);
         Map<String, Object> result = new LinkedHashMap<>();
+        result.put("generatedAt", Instant.now().toString());
         result.put("localityCount", views.size());
         result.put("responseCount", surveys.size());
         result.put("cityWideRate", cityWide);

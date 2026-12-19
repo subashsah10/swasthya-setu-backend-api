@@ -1,8 +1,7 @@
 package com.swasthyasetu.backend;
 
-import com.swasthyasetu.backend.repository.NeedSnapshotRepository;
-import com.swasthyasetu.backend.repository.SurveyRepository;
 import com.swasthyasetu.backend.repository.LocalityRepository;
+import com.swasthyasetu.backend.repository.NeedSnapshotRepository;
 import com.swasthyasetu.backend.service.AuthService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,11 +13,17 @@ import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.stream.StreamSupport;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.hamcrest.Matchers.hasItem;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -28,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.username=sa",
         "spring.datasource.password=",
         "app.auth.token-secret=local-test-secret-with-at-least-32-bytes",
+        "app.analytics.include-demo-default=false",
         "spring.jpa.hibernate.ddl-auto=create-drop"
 })
 @AutoConfigureMockMvc
@@ -40,6 +46,9 @@ class NeedTrendControllerTest {
     private NeedSnapshotRepository snapshotRepository;
 
     @Autowired
+    private LocalityRepository localityRepository;
+
+    @Autowired
     private AuthService authService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -47,8 +56,21 @@ class NeedTrendControllerTest {
     @BeforeEach
     void seed() {
         snapshotRepository.deleteAll();
-        NeedSnapshotEntity snapshot = snapshot(LocalDate.now().minusWeeks(1), 0.4);
+        localityRepository.deleteAll();
+        for (String name : List.of("Avalahalli", "Kengeri", "Whitefield")) {
+            LocalityEntity locality = new LocalityEntity();
+            locality.setName(name);
+            locality.setActive(true);
+            localityRepository.save(locality);
+        }
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        NeedSnapshotEntity snapshot = snapshot(today, 0.4);
         snapshotRepository.save(snapshot);
+        NeedSnapshotEntity previous = snapshot(today.minusWeeks(4), 0.35);
+        snapshotRepository.save(previous);
+        NeedSnapshotEntity demoSnapshot = snapshot(LocalDate.now(), 0.8);
+        demoSnapshot.setDemoData(true);
+        snapshotRepository.save(demoSnapshot);
     }
 
     @Test
@@ -58,6 +80,61 @@ class NeedTrendControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.series").isArray())
                 .andExpect(jsonPath("$..responseCount", hasItem(5)));
+    }
+
+    @Test
+    void allTrendsReturnsEveryActiveLocalityInAscendingDateOrder() throws Exception {
+        var result = mockMvc.perform(get("/api/v2/analytics/trends"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weeks").value(12))
+                .andExpect(jsonPath("$.generatedAt").isNotEmpty())
+                .andExpect(jsonPath("$.localities").isArray())
+                .andReturn();
+        var response = objectMapper.readTree(result.getResponse().getContentAsByteArray());
+        Instant.parse(response.get("generatedAt").textValue());
+        assertEquals(3, response.get("localities").size());
+
+        var avalahalli = StreamSupport.stream(response.get("localities").spliterator(), false)
+                .filter(item -> "Avalahalli".equals(item.get("locality").textValue()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(2, avalahalli.get("series").size());
+        assertTrue(
+                avalahalli.get("series").get(0).get("date").textValue()
+                        .compareTo(avalahalli.get("series").get(1).get("date").textValue()) < 0);
+        assertEquals(0.05,
+                avalahalli.get("change4w").doubleValue(), 0.0001);
+        assertEquals(5,
+                avalahalli.get("series").get(1).get("responseCount").intValue());
+
+        var kengeri = StreamSupport.stream(response.get("localities").spliterator(), false)
+                .filter(item -> "Kengeri".equals(item.get("locality").textValue()))
+                .findFirst()
+                .orElseThrow();
+        assertTrue(kengeri.get("series").isArray());
+        assertEquals(0, kengeri.get("series").size());
+    }
+
+    @Test
+    void allTrendsAppliesDemoFilterAndWeeksBounds() throws Exception {
+        mockMvc.perform(get("/api/v2/analytics/trends").param("weeks", "0"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v2/analytics/trends").param("weeks", "27"))
+                .andExpect(status().isBadRequest());
+
+        var result = mockMvc.perform(get("/api/v2/analytics/trends")
+                        .param("weeks", "8")
+                        .param("includeDemo", "true"))
+                .andExpect(status().isOk())
+                .andReturn();
+        var localities = objectMapper.readTree(result.getResponse().getContentAsByteArray())
+                .get("localities");
+        var avalahalli = StreamSupport.stream(localities.spliterator(), false)
+                .filter(item -> "Avalahalli".equals(item.get("locality").textValue()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(0.8,
+                avalahalli.get("series").get(0).get("smoothedRate").doubleValue());
     }
 
     @Test

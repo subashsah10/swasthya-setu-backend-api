@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.util.Set;
@@ -27,6 +28,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @AutoConfigureMockMvc
 class NeedAnalyticsControllerTest {
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
     private MockMvc mockMvc;
@@ -66,6 +69,16 @@ class NeedAnalyticsControllerTest {
         mockMvc.perform(get("/api/v2/analytics/localities/Kengeri"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.need.status").value("INSUFFICIENT_DATA"));
+    }
+
+    @Test
+    void summaryIncludesIsoGeneratedAtTimestamp() throws Exception {
+        var result = mockMvc.perform(get("/api/v2/analytics/summary"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.generatedAt").isNotEmpty())
+                .andReturn();
+        Instant.parse(objectMapper.readTree(result.getResponse().getContentAsByteArray())
+                .get("generatedAt").textValue());
     }
 
     @Test
