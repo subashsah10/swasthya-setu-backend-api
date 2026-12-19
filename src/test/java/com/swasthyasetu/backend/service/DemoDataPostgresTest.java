@@ -61,7 +61,7 @@ class DemoDataPostgresTest extends PostgresTestBase {
     }
 
     @Test
-    void resetCanBeCalledTwiceAgainstPostgres() {
+    void resetCanBeCalledTwiceAgainstPostgres() throws Exception {
         assertEquals(4, demoDataService.resetDemoSurveys());
         Integer fixtureResources = jdbcTemplate.queryForObject(
                 "select count(*) from healthcare_resources "
