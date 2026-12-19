@@ -24,7 +24,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.password=",
         "app.auth.token-secret=local-test-secret-with-at-least-32-bytes",
         "app.analytics.include-demo-default=false",
-        "CORS_ALLOWED_ORIGINS=https://*.vercel.app, https://frontend.example.com"
+        "CORS_ALLOWED_ORIGINS=https://frontend.example.com",
+        "CORS_ALLOWED_ORIGIN_PATTERNS=https://*.vercel.app"
 })
 @AutoConfigureMockMvc
 class SwasthyaSetuBackendApplicationTests {
@@ -67,6 +68,14 @@ class SwasthyaSetuBackendApplicationTests {
                         "Access-Control-Allow-Origin",
                         "https://frontend.example.com"
                 ));
+    }
+
+    @Test
+    void corsRejectsUnconfiguredOrigins() throws Exception {
+        mockMvc.perform(options("/api/health")
+                        .header("Origin", "https://unrelated.example.com")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

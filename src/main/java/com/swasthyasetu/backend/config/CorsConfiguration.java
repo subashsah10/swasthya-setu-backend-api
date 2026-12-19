@@ -11,25 +11,31 @@ import java.util.List;
 @Configuration
 public class CorsConfiguration implements WebMvcConfigurer {
 
-    private final String configuredOrigins;
+    private final List<String> configuredOrigins;
+    private final List<String> configuredOriginPatterns;
 
     public CorsConfiguration(
-            @Value("${app.cors.allowed-origins}") String configuredOrigins
+            @Value("${app.cors.allowed-origins}") String configuredOrigins,
+            @Value("${app.cors.allowed-origin-patterns:}") String configuredOriginPatterns
     ) {
-        this.configuredOrigins = configuredOrigins;
+        this.configuredOrigins = parseValues(configuredOrigins);
+        this.configuredOriginPatterns = parseValues(configuredOriginPatterns);
     }
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {
-        List<String> origins = Arrays.stream(configuredOrigins.split(","))
-                .map(String::trim)
-                .filter(origin -> !origin.isEmpty())
-                .toList();
-
         registry.addMapping("/api/**")
-                .allowedOriginPatterns(origins.toArray(String[]::new))
+                .allowedOrigins(configuredOrigins.toArray(String[]::new))
+                .allowedOriginPatterns(configuredOriginPatterns.toArray(String[]::new))
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("Authorization", "Content-Type", "Accept")
                 .maxAge(3600);
+    }
+
+    private static List<String> parseValues(String values) {
+        return Arrays.stream(values.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .toList();
     }
 }
