@@ -73,7 +73,8 @@ public class NeedAnalyticsService {
                                 null, null, null, null, null, null, null, null, null
                         ),
                         communityContextSummarizer.summarize(
-                                List.of(), properties.getMinResponses())
+                                List.of(), properties.getMinResponses()),
+                        null
                 ));
     }
 
@@ -171,7 +172,8 @@ public class NeedAnalyticsService {
                             contextByLocality.getOrDefault(
                                     locality.getName().toLowerCase(Locale.ROOT), List.of()),
                             properties.getMinResponses()
-                    )
+                    ),
+                    locality.getCatchmentRadiusKm()
             ));
         }
         return views;
@@ -233,15 +235,26 @@ public class NeedAnalyticsService {
             Double latitude,
             Double longitude,
             LocalityNeed need,
-            CommunityContext context
+            CommunityContext context,
+            Double catchmentRadiusKm
     ) {
+        public LocalityNeedView(
+                String name,
+                Double latitude,
+                Double longitude,
+                LocalityNeed need,
+                CommunityContext context
+        ) {
+            this(name, latitude, longitude, need, context, null);
+        }
+
         public LocalityNeedView(
                 String name,
                 Double latitude,
                 Double longitude,
                 LocalityNeed need
         ) {
-            this(name, latitude, longitude, need, null);
+            this(name, latitude, longitude, need, null, null);
         }
     }
 }

@@ -18,7 +18,7 @@ class FlywayPostgresTest extends PostgresTestBase {
 
     @Test
     void flywayAppliesMigrationsAndHibernateValidatePasses() {
-        assertEquals(6, flyway.info().applied().length);
+        assertEquals(7, flyway.info().applied().length);
         assertEquals(0, flyway.info().pending().length);
         flyway.validate();
         assertTrue(jdbcTemplate.queryForObject(
@@ -42,6 +42,13 @@ class FlywayPostgresTest extends PostgresTestBase {
                         + "where table_schema = 'public' and table_name = 'surveys' "
                         + "and column_name in ('travel_time_band', 'support_preference', "
                         + "'knows_free_services')",
+                Integer.class
+        ));
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "select count(*) from information_schema.columns "
+                        + "where table_schema = 'public' and table_name = 'localities' "
+                        + "and column_name = 'catchment_radius_km' "
+                        + "and data_type = 'double precision' and is_nullable = 'YES'",
                 Integer.class
         ));
     }
