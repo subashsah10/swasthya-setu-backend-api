@@ -13,6 +13,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.Set;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -45,7 +46,9 @@ class NeedAnalyticsControllerTest {
         surveyRepository.deleteAll();
         localityRepository.deleteAll();
 
-        localityRepository.save(locality("Avalahalli"));
+        LocalityEntity avalahalli = locality("Avalahalli");
+        avalahalli.setCatchmentRadiusKm(4.5);
+        localityRepository.save(avalahalli);
         localityRepository.save(locality("Kengeri"));
 
         for (int i = 0; i < 5; i++) {
@@ -60,7 +63,9 @@ class NeedAnalyticsControllerTest {
         mockMvc.perform(get("/api/v2/analytics/localities"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].name").value("Avalahalli"))
+                .andExpect(jsonPath("$[0].catchmentRadiusKm").value(4.5))
                 .andExpect(jsonPath("$[1].name").value("Kengeri"))
+                .andExpect(jsonPath("$[1].catchmentRadiusKm").value(nullValue()))
                 .andExpect(jsonPath("$[1].need.status").value("INSUFFICIENT_DATA"));
     }
 
@@ -68,6 +73,7 @@ class NeedAnalyticsControllerTest {
     void insufficientDataIsReturnedForLocalityWithNoSurveys() throws Exception {
         mockMvc.perform(get("/api/v2/analytics/localities/Kengeri"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.catchmentRadiusKm").value(nullValue()))
                 .andExpect(jsonPath("$.need.status").value("INSUFFICIENT_DATA"));
     }
 
@@ -79,6 +85,13 @@ class NeedAnalyticsControllerTest {
                 .andReturn();
         Instant.parse(objectMapper.readTree(result.getResponse().getContentAsByteArray())
                 .get("generatedAt").textValue());
+    }
+
+    @Test
+    void localityDetailsExposeConfiguredCatchmentRadius() throws Exception {
+        mockMvc.perform(get("/api/v2/analytics/localities/Avalahalli"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.catchmentRadiusKm").value(4.5));
     }
 
     @Test

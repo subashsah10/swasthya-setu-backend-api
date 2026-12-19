@@ -21,6 +21,7 @@ public class LocalityEntity {
     private Double longitude;
     private Integer population;
     private Integer populationYear;
+    private Double catchmentRadiusKm;
     private boolean demoData = false;
     private boolean active = true;
 
@@ -39,6 +40,10 @@ public class LocalityEntity {
     public Integer getPopulationYear() { return populationYear; }
     public void setPopulationYear(Integer populationYear) {
         this.populationYear = populationYear;
+    }
+    public Double getCatchmentRadiusKm() { return catchmentRadiusKm; }
+    public void setCatchmentRadiusKm(Double catchmentRadiusKm) {
+        this.catchmentRadiusKm = catchmentRadiusKm;
     }
     public boolean isDemoData() { return demoData; }
     public void setDemoData(boolean demoData) { this.demoData = demoData; }

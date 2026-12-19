@@ -2,6 +2,7 @@ package com.swasthyasetu.backend.controller;
 
 import com.swasthyasetu.backend.LocalityEntity;
 import com.swasthyasetu.backend.repository.LocalityRepository;
+import com.swasthyasetu.backend.service.AuditService;
 import com.swasthyasetu.backend.service.AuthService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,17 +29,19 @@ class LocalityPopulationControllerTest {
 
     private AuthService authService;
     private LocalityRepository localityRepository;
+    private AuditService auditService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         authService = mock(AuthService.class);
         localityRepository = mock(LocalityRepository.class);
+        auditService = mock(AuditService.class);
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new LocalityPopulationController(
-                        authService, localityRepository))
+                        authService, localityRepository, auditService))
                 .setValidator(validator)
                 .build();
     }
@@ -151,6 +154,45 @@ class LocalityPopulationControllerTest {
                                 {"population":12000,"populationYear":2025}
                                 """))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void catchmentRequiresAdminAndAuditsUpdate() throws Exception {
+        authorizeAdmin();
+        LocalityEntity locality = locality(7L, "Avalahalli");
+        when(localityRepository.findById(7L)).thenReturn(Optional.of(locality));
+        when(localityRepository.save(any(LocalityEntity.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(authService.validateTokenAndGetClaims("Bearer admin-token"))
+                .thenReturn(new AuthService.TokenClaims("admin@example.org", "ADMIN"));
+
+        mockMvc.perform(patch("/api/v2/admin/localities/7/catchment")
+                        .header("Authorization", "Bearer admin-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"catchmentRadiusKm":3.5}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.name").value("Avalahalli"))
+                .andExpect(jsonPath("$.catchmentRadiusKm").value(3.5));
+
+        assertEquals(3.5, locality.getCatchmentRadiusKm());
+        verify(auditService).record(
+                new AuthService.TokenClaims("admin@example.org", "ADMIN"),
+                "UPDATE", "Locality", 7L, "Updated catchment radius to 3.5 km");
+    }
+
+    @Test
+    void catchmentRejectsValuesOutsideSupportedRange() throws Exception {
+        authorizeAdmin();
+        for (String radius : new String[] {"0.49", "25.01", "null"}) {
+            mockMvc.perform(patch("/api/v2/admin/localities/7/catchment")
+                            .header("Authorization", "Bearer admin-token")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"catchmentRadiusKm\":" + radius + "}"))
+                    .andExpect(status().isBadRequest());
+        }
     }
 
     private void authorizeAdmin() {

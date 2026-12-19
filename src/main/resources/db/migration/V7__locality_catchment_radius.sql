@@ -1,0 +1,2 @@
+ALTER TABLE localities
+    ADD COLUMN IF NOT EXISTS catchment_radius_km DOUBLE PRECISION NULL;
