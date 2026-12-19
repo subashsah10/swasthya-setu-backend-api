@@ -5,10 +5,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.cors.CorsConfigurationSource;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:cors-empty-patterns-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
@@ -24,6 +27,32 @@ class CorsConfigurationEmptyPatternsTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private CorsConfigurationSource corsConfigurationSource;
+
+    @Test
+    void securityCorsSourceUsesConfiguredCorsValues() {
+        org.springframework.web.cors.CorsConfiguration configuration =
+                corsConfigurationSource.getCorsConfiguration(
+                        new org.springframework.mock.web.MockHttpServletRequest("OPTIONS", "/api/health")
+                );
+
+        assertEquals(
+                java.util.List.of("https://frontend.example.com"),
+                configuration.getAllowedOrigins()
+        );
+        assertTrue(configuration.getAllowedOriginPatterns().isEmpty());
+        assertEquals(
+                java.util.List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"),
+                configuration.getAllowedMethods()
+        );
+        assertEquals(
+                java.util.List.of("Authorization", "Content-Type", "Accept"),
+                configuration.getAllowedHeaders()
+        );
+        assertEquals(3600L, configuration.getMaxAge());
+    }
 
     @Test
     void emptyPatternsKeepExactOriginsAllowedAndRejectUnconfiguredOrigins() throws Exception {
