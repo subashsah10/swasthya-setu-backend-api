@@ -1,21 +1,31 @@
 package com.swasthyasetu.backend.service;
 
 import com.swasthyasetu.backend.Barrier;
+import com.swasthyasetu.backend.CampOutcomeEntity;
+import com.swasthyasetu.backend.CampStatus;
+import com.swasthyasetu.backend.CampType;
 import com.swasthyasetu.backend.CareOutcome;
+import com.swasthyasetu.backend.HealthCampEntity;
 import com.swasthyasetu.backend.HealthcareResourceEntity;
 import com.swasthyasetu.backend.KnowsFreeServices;
 import com.swasthyasetu.backend.LocalityEntity;
 import com.swasthyasetu.backend.NearbyFacility;
+import com.swasthyasetu.backend.NeedSnapshotEntity;
 import com.swasthyasetu.backend.SurveyEntity;
 import com.swasthyasetu.backend.SupportPreference;
 import com.swasthyasetu.backend.TravelTimeBand;
+import com.swasthyasetu.backend.repository.CampOutcomeRepository;
+import com.swasthyasetu.backend.repository.HealthCampRepository;
 import com.swasthyasetu.backend.repository.HealthcareResourceRepository;
 import com.swasthyasetu.backend.repository.LocalityRepository;
+import com.swasthyasetu.backend.repository.NeedSnapshotRepository;
 import com.swasthyasetu.backend.repository.SurveyRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -23,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class DemoDataService {
@@ -30,15 +41,27 @@ public class DemoDataService {
     private final SurveyRepository surveyRepository;
     private final LocalityRepository localityRepository;
     private final HealthcareResourceRepository resourceRepository;
+    private final HealthCampRepository campRepository;
+    private final CampOutcomeRepository campOutcomeRepository;
+    private final NeedSnapshotRepository snapshotRepository;
+    private final NeedSnapshotService snapshotService;
 
     public DemoDataService(
             SurveyRepository surveyRepository,
             LocalityRepository localityRepository,
-            HealthcareResourceRepository resourceRepository
+            HealthcareResourceRepository resourceRepository,
+            HealthCampRepository campRepository,
+            CampOutcomeRepository campOutcomeRepository,
+            NeedSnapshotRepository snapshotRepository,
+            NeedSnapshotService snapshotService
     ) {
         this.surveyRepository = surveyRepository;
         this.localityRepository = localityRepository;
         this.resourceRepository = resourceRepository;
+        this.campRepository = campRepository;
+        this.campOutcomeRepository = campOutcomeRepository;
+        this.snapshotRepository = snapshotRepository;
+        this.snapshotService = snapshotService;
     }
 
     @Transactional
@@ -50,6 +73,8 @@ public class DemoDataService {
         surveyRepository.flush();
 
         List<LocalityEntity> localities = ensureDemoLocalities();
+        clearDemoCamps();
+        clearDemoStorySnapshots();
         ensureVerifiedDemoResources(localities.get(0));
         List<SurveyEntity> legacyDemoSurveys = new ArrayList<>();
         legacyDemoSurveys.add(demoSurvey(
@@ -73,7 +98,104 @@ public class DemoDataService {
         List<SurveyEntity> allDemoSurveys = new ArrayList<>(legacyDemoSurveys);
         allDemoSurveys.addAll(v2DemoSurveys);
         surveyRepository.saveAll(allDemoSurveys);
+        List<HealthCampEntity> demoCamps = createDemoCamps();
+        createDemoCampOutcomes(demoCamps);
+        createDemoStorySnapshots();
         return legacyDemoSurveys.size();
+    }
+
+    private void clearDemoCamps() {
+        List<HealthCampEntity> existingDemoCamps = campRepository.findAll().stream()
+                .filter(HealthCampEntity::isDemoData)
+                .toList();
+        Set<Long> demoCampIds = existingDemoCamps.stream()
+                .map(HealthCampEntity::getId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        if (!demoCampIds.isEmpty()) {
+            List<CampOutcomeEntity> existingDemoOutcomes = campOutcomeRepository.findAll()
+                    .stream()
+                    .filter(outcome -> demoCampIds.contains(outcome.getCampId()))
+                    .toList();
+            campOutcomeRepository.deleteAll(existingDemoOutcomes);
+        }
+        campRepository.deleteAll(existingDemoCamps);
+    }
+
+    private void clearDemoStorySnapshots() {
+        Set<String> storyLocalities = Set.of("Avalahalli", "Whitefield", "Kengeri");
+        List<NeedSnapshotEntity> oldStorySnapshots = snapshotRepository.findAll().stream()
+                .filter(NeedSnapshotEntity::isDemoData)
+                .filter(snapshot -> snapshot.getLocality() != null
+                        && storyLocalities.stream().anyMatch(name ->
+                                name.equalsIgnoreCase(snapshot.getLocality())))
+                .toList();
+        snapshotRepository.deleteAll(oldStorySnapshots);
+    }
+
+    private List<HealthCampEntity> createDemoCamps() {
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        List<HealthCampEntity> camps = List.of(
+                demoCamp("[Demo] Avalahalli general health camp", "Avalahalli",
+                        CampType.GENERAL_MOBILE, today.minusDays(70), CampStatus.COMPLETED),
+                demoCamp("[Demo] Whitefield free screening camp", "Whitefield",
+                        CampType.FREE_SCREENING, today.minusDays(50), CampStatus.COMPLETED),
+                demoCamp("[Demo] Kengeri awareness outreach", "Kengeri",
+                        CampType.AWARENESS_OUTREACH, today.minusDays(35), CampStatus.COMPLETED),
+                demoCamp("[Demo] Yelahanka upcoming mobile camp", "Yelahanka",
+                        CampType.GENERAL_MOBILE, today.plusDays(10), CampStatus.PLANNED),
+                demoCamp("[Demo] Devanahalli upcoming screening camp", "Devanahalli",
+                        CampType.FREE_SCREENING, today.plusDays(24), CampStatus.PLANNED)
+        );
+        return camps.stream().map(campRepository::save).toList();
+    }
+
+    private static HealthCampEntity demoCamp(
+            String title,
+            String locality,
+            CampType type,
+            LocalDate date,
+            CampStatus status
+    ) {
+        HealthCampEntity camp = new HealthCampEntity();
+        camp.setTitle(title);
+        camp.setLocality(locality);
+        camp.setOrganizer("[Demo] SwasthyaSetu");
+        camp.setCategory(type.name());
+        camp.setCampType(type);
+        camp.setCampDate(date);
+        camp.setTimeSlot("10:00 AM - 2:00 PM");
+        camp.setVenue("[Demo] Approximate locality centre");
+        camp.setDescription("[Demo] Synthetic camp record for product demonstration.");
+        camp.setStatus(status);
+        camp.setActive(true);
+        camp.setDemoData(true);
+        return camp;
+    }
+
+    private void createDemoCampOutcomes(List<HealthCampEntity> camps) {
+        Random random = new Random(73);
+        for (HealthCampEntity camp : camps) {
+            if (camp.getStatus() != CampStatus.COMPLETED) {
+                continue;
+            }
+            CampOutcomeEntity outcome = new CampOutcomeEntity();
+            outcome.setCampId(camp.getId());
+            outcome.setAttendees(90 + random.nextInt(51));
+            outcome.setReferrals(8 + random.nextInt(13));
+            outcome.setServicesDelivered(
+                    "Demo: general check-up and medicine counselling");
+            outcome.setNotes("Synthetic demonstration outcome.");
+            outcome.setReportedBy("demo-reset@swasthyasetu.org");
+            campOutcomeRepository.save(outcome);
+        }
+    }
+
+    private void createDemoStorySnapshots() {
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        for (long offset : List.of(70L, 50L, 42L, 35L, 22L, 7L)) {
+            snapshotService.takeSnapshot(today.minusDays(offset), true);
+        }
     }
 
     private List<LocalityEntity> ensureDemoLocalities() {
@@ -161,6 +283,12 @@ public class DemoDataService {
 
     private List<SurveyEntity> createV2DemoSurveys(List<LocalityEntity> localities) {
         Random random = new Random(42);
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        Map<String, LocalDate> demoCampDates = Map.of(
+                "Avalahalli", today.minusDays(70),
+                "Whitefield", today.minusDays(50),
+                "Kengeri", today.minusDays(35)
+        );
         List<Barrier> allBarriers = List.of(Barrier.values());
         Map<String, Profile> profiles = Map.of(
                 "Avalahalli", new Profile(
@@ -198,7 +326,8 @@ public class DemoDataService {
         for (int localityIndex = 0; localityIndex < localities.size(); localityIndex++) {
             LocalityEntity locality = localities.get(localityIndex);
             Profile profile = profiles.get(locality.getName());
-            for (int i = 0; i < 40; i++) {
+            int sampleSize = demoCampDates.containsKey(locality.getName()) ? 120 : 40;
+            for (int i = 0; i < sampleSize; i++) {
                 SurveyEntity survey = new SurveyEntity();
                 survey.setLocality(locality.getName());
                 survey.setSchemaVersion(2);
@@ -207,11 +336,20 @@ public class DemoDataService {
                 survey.setReviewStatus("APPROVED");
                 survey.setCreatedAt(Instant.now().minusSeconds(
                         random.nextInt(120 * 24 * 60 * 60)));
+                double unmetProbability = profile.unmetProbability();
+                LocalDate campDate = demoCampDates.get(locality.getName());
+                // Synthetic post-camp reports use a slightly lower unmet-care probability;
+                // random survey outcomes preserve visible variation in both periods.
+                if (campDate != null
+                        && survey.getCreatedAt().atZone(ZoneOffset.UTC)
+                                .toLocalDate().isAfter(campDate)) {
+                    unmetProbability = Math.max(0.0, unmetProbability - 0.08);
+                }
                 survey.setClientSubmissionId(
                         "demo-v2-" + localityIndex + "-" + i);
 
                 if (Boolean.TRUE.equals(survey.getNeededCare())) {
-                    if (random.nextDouble() < profile.unmetProbability()) {
+                    if (random.nextDouble() < unmetProbability) {
                         survey.setCareOutcome(
                                 random.nextDouble() < 0.60
                                         ? CareOutcome.NOT_RECEIVED : CareOutcome.DELAYED);

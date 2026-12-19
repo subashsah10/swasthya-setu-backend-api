@@ -1,6 +1,9 @@
 package com.swasthyasetu.backend.service;
 
 import com.swasthyasetu.backend.Barrier;
+import com.swasthyasetu.backend.CampOutcomeEntity;
+import com.swasthyasetu.backend.CampStatus;
+import com.swasthyasetu.backend.HealthCampEntity;
 import com.swasthyasetu.backend.KnowsFreeServices;
 import com.swasthyasetu.backend.LocalityEntity;
 import com.swasthyasetu.backend.NearbyFacility;
@@ -8,7 +11,10 @@ import com.swasthyasetu.backend.SurveyEntity;
 import com.swasthyasetu.backend.SupportPreference;
 import com.swasthyasetu.backend.TravelTimeBand;
 import com.swasthyasetu.backend.repository.HealthcareResourceRepository;
+import com.swasthyasetu.backend.repository.CampOutcomeRepository;
+import com.swasthyasetu.backend.repository.HealthCampRepository;
 import com.swasthyasetu.backend.repository.LocalityRepository;
+import com.swasthyasetu.backend.repository.NeedSnapshotRepository;
 import com.swasthyasetu.backend.repository.SurveyRepository;
 import com.swasthyasetu.backend.scoring.LocalityNeed;
 import com.swasthyasetu.backend.scoring.NeedScoringEngine;
@@ -18,6 +24,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -39,8 +47,14 @@ class DemoDataServiceTest {
         LocalityRepository localityRepository = mock(LocalityRepository.class);
         HealthcareResourceRepository resourceRepository =
                 mock(HealthcareResourceRepository.class);
+        HealthCampRepository campRepository = mock(HealthCampRepository.class);
+        CampOutcomeRepository campOutcomeRepository = mock(CampOutcomeRepository.class);
+        NeedSnapshotRepository snapshotRepository = mock(NeedSnapshotRepository.class);
+        NeedSnapshotService snapshotService = mock(NeedSnapshotService.class);
         when(surveyRepository.findAll()).thenReturn(List.of());
         when(resourceRepository.findAll()).thenReturn(List.of());
+        when(campRepository.save(any(HealthCampEntity.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
 
         List<String> names = List.of(
                 "Avalahalli", "Yelahanka", "Harohalli",
@@ -58,7 +72,8 @@ class DemoDataServiceTest {
         }
 
         DemoDataService service = new DemoDataService(
-                surveyRepository, localityRepository, resourceRepository
+                surveyRepository, localityRepository, resourceRepository,
+                campRepository, campOutcomeRepository, snapshotRepository, snapshotService
         );
 
         assertEquals(4, service.resetDemoSurveys());
@@ -68,8 +83,8 @@ class DemoDataServiceTest {
         verify(surveyRepository, org.mockito.Mockito.times(2)).saveAll(captor.capture());
         List<SurveyEntity> saved = (List<SurveyEntity>) captor.getAllValues().get(0);
         List<SurveyEntity> repeated = (List<SurveyEntity>) captor.getAllValues().get(1);
-        assertEquals(244, saved.size());
-        assertEquals(240,
+        assertEquals(484, saved.size());
+        assertEquals(480,
                 saved.stream().filter(s -> Integer.valueOf(2).equals(s.getSchemaVersion()))
                         .count());
         assertEquals(v2BarrierSets(saved), v2BarrierSets(repeated));
@@ -101,6 +116,33 @@ class DemoDataServiceTest {
                         && !survey.getNearbyFacilities().isEmpty()
                         && survey.getSupportPreference() != null
                         && survey.getKnowsFreeServices() != null));
+        assertTrue(saved.stream().allMatch(survey -> Boolean.TRUE.equals(survey.getDemoData())));
+
+        ArgumentCaptor<HealthCampEntity> campCaptor =
+                ArgumentCaptor.forClass(HealthCampEntity.class);
+        verify(campRepository, org.mockito.Mockito.times(10)).save(campCaptor.capture());
+        List<HealthCampEntity> createdCamps = campCaptor.getAllValues().subList(0, 5);
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        assertEquals(List.of(
+                today.minusDays(70), today.minusDays(50), today.minusDays(35),
+                today.plusDays(10), today.plusDays(24)),
+                createdCamps.stream().map(HealthCampEntity::getCampDate).toList());
+        assertEquals(3, createdCamps.stream()
+                .filter(camp -> camp.getStatus() == CampStatus.COMPLETED).count());
+        assertTrue(createdCamps.stream().allMatch(camp -> camp.isDemoData()
+                && camp.getTitle().startsWith("[Demo]") && camp.getCampType() != null));
+
+        ArgumentCaptor<CampOutcomeEntity> outcomeCaptor =
+                ArgumentCaptor.forClass(CampOutcomeEntity.class);
+        verify(campOutcomeRepository, org.mockito.Mockito.times(6))
+                .save(outcomeCaptor.capture());
+        assertTrue(outcomeCaptor.getAllValues().stream().allMatch(outcome ->
+                outcome.getAttendees() >= 90 && outcome.getAttendees() <= 140
+                        && outcome.getReferrals() >= 8 && outcome.getReferrals() <= 20
+                        && "Demo: general check-up and medicine counselling"
+                                .equals(outcome.getServicesDelivered())));
+        verify(snapshotService, org.mockito.Mockito.times(12))
+                .takeSnapshot(any(LocalDate.class), org.mockito.ArgumentMatchers.eq(true));
 
         NeedScoringEngine engine = new NeedScoringEngine(scoringProperties());
         Instant now = Instant.now();
