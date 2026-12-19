@@ -19,6 +19,16 @@ public interface NeedSnapshotRepository extends JpaRepository<NeedSnapshotEntity
             boolean demoData
     );
 
+    List<NeedSnapshotEntity>
+    findByDemoDataFalseAndSnapshotDateGreaterThanEqualOrderByLocalityAscSnapshotDateAsc(
+            LocalDate fromDate
+    );
+
+    List<NeedSnapshotEntity>
+    findByDemoDataTrueAndSnapshotDateGreaterThanEqualOrderByLocalityAscSnapshotDateAsc(
+            LocalDate fromDate
+    );
+
     Optional<NeedSnapshotEntity>
     findFirstByLocalityIgnoreCaseAndDemoDataAndSnapshotDateLessThanEqualOrderBySnapshotDateDesc(
             String locality,
