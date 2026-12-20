@@ -17,6 +17,8 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:need-analytics-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
@@ -108,6 +110,34 @@ class NeedAnalyticsControllerTest {
         mockMvc.perform(get("/api/v2/analytics/localities").param("includeDemo", "true"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].need.count").value(10));
+    }
+
+    @Test
+    void summaryHidesCityWideRateAndBarrierUntilFiveNeededCareResponses() throws Exception {
+        for (int responseCount : new int[]{0, 4, 5}) {
+            surveyRepository.deleteAll();
+            for (int i = 0; i < responseCount; i++) {
+                SurveyEntity survey = survey("Avalahalli", false);
+                survey.setSubmissionRef("SUMMARY-" + responseCount + "-" + i);
+                surveyRepository.save(survey);
+            }
+
+            var result = mockMvc.perform(get("/api/v2/analytics/summary"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.responseCount").value(responseCount))
+                    .andReturn();
+            String expectedStatus = responseCount < 5 ? "INSUFFICIENT_DATA" : "OK";
+            var summary = objectMapper.readTree(result.getResponse().getContentAsByteArray());
+            assertEquals(expectedStatus, summary.get("cityWideStatus").textValue());
+            if (responseCount < 5) {
+                assertTrue(summary.get("cityWideRate").isNull());
+                assertTrue(summary.get("topBarrier").isNull());
+            } else {
+                assertEquals(1.0, summary.get("cityWideRate").doubleValue());
+                assertEquals("COST", summary.get("topBarrier").textValue());
+                assertEquals(1L, summary.get("insufficientDataLocalities").longValue());
+            }
+        }
     }
 
     private static LocalityEntity locality(String name) {

@@ -81,7 +81,8 @@ public class NeedAnalyticsService {
     public Map<String, Object> summary(boolean includeDemo) {
         List<LocalityNeedView> views = calculate(includeDemo, null, null);
         List<SurveyEntity> surveys = load(includeDemo, null, null);
-        double cityWide = pooledPrior(surveys, Instant.now());
+        boolean enoughData = surveys.size() >= properties.getMinResponses();
+        Double cityWide = enoughData ? pooledPrior(surveys, Instant.now()) : null;
         Map<Barrier, Double> top = new LinkedHashMap<>();
         for (Barrier barrier : Barrier.values()) {
             top.put(barrier, 0.0);
@@ -97,15 +98,16 @@ public class NeedAnalyticsService {
                         weight * unmetWeight(survey.getCareOutcome()), Double::sum);
             }
         }
-        Barrier topBarrier = top.entrySet().stream()
+        Barrier topBarrier = enoughData ? top.entrySet().stream()
                 .max(Map.Entry.comparingByValue())
-                .map(Map.Entry::getKey).orElse(null);
+                .map(Map.Entry::getKey).orElse(null) : null;
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("generatedAt", Instant.now().toString());
         result.put("localityCount", views.size());
         result.put("responseCount", surveys.size());
         result.put("cityWideRate", cityWide);
         result.put("topBarrier", topBarrier);
+        result.put("cityWideStatus", enoughData ? "OK" : "INSUFFICIENT_DATA");
         result.put("insufficientDataLocalities",
                 views.stream().filter(view ->
                         view.need().status() == LocalityNeed.Status.INSUFFICIENT_DATA).count());
