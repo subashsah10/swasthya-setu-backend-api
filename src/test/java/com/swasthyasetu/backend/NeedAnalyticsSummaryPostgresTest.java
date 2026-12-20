@@ -1,5 +1,6 @@
 package com.swasthyasetu.backend;
 
+import com.swasthyasetu.backend.repository.SurveyRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,7 +12,6 @@ import tools.jackson.databind.ObjectMapper;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @AutoConfigureMockMvc
@@ -26,6 +26,9 @@ class NeedAnalyticsSummaryPostgresTest extends PostgresTestBase {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private SurveyRepository surveyRepository;
+
     @Test
     void summaryEndpointReportsMeasuredFieldsAfterMinimumResponses() throws Exception {
         jdbcTemplate.update(
@@ -34,15 +37,15 @@ class NeedAnalyticsSummaryPostgresTest extends PostgresTestBase {
                 LOCALITY
         );
         for (int i = 0; i < 5; i++) {
-            String body = """
-                    {"clientSubmissionId":"%s","locality":"%s",
-                     "neededCare":true,"careOutcome":"NOT_RECEIVED",
-                     "barriers":["COST"],"travelMinutes":30}
-                    """.formatted(REF_PREFIX + i, LOCALITY);
-            mockMvc.perform(post("/api/v2/surveys")
-                            .contentType("application/json")
-                            .content(body))
-                    .andExpect(status().isOk());
+            SurveyEntity survey = new SurveyEntity();
+            survey.setClientSubmissionId(REF_PREFIX + i);
+            survey.setLocality(LOCALITY);
+            survey.setSchemaVersion(2);
+            survey.setNeededCare(true);
+            survey.setCareOutcome(CareOutcome.NOT_RECEIVED);
+            survey.setBarriers(java.util.Set.of(Barrier.COST));
+            survey.setDemoData(false);
+            surveyRepository.save(survey);
         }
 
         var response = mockMvc.perform(get("/api/v2/analytics/summary"))
