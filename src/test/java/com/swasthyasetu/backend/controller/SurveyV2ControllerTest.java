@@ -1,10 +1,9 @@
 package com.swasthyasetu.backend.controller;
 
-import com.swasthyasetu.backend.LocalityEntity;
 import com.swasthyasetu.backend.SurveyEntity;
-import com.swasthyasetu.backend.repository.LocalityRepository;
 import com.swasthyasetu.backend.repository.SurveyRepository;
 import com.swasthyasetu.backend.service.SubmissionGuard;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -16,6 +15,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -25,17 +25,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SurveyV2ControllerTest {
 
     private SurveyRepository surveyRepository;
-    private LocalityRepository localityRepository;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         surveyRepository = mock(SurveyRepository.class);
-        localityRepository = mock(LocalityRepository.class);
-        LocalityEntity locality = new LocalityEntity();
-        locality.setName("Avalahalli");
-        when(localityRepository.findByNameIgnoreCaseAndActiveTrue("Avalahalli"))
-                .thenReturn(Optional.of(locality));
         when(surveyRepository.save(any(SurveyEntity.class))).thenAnswer(invocation -> {
             SurveyEntity survey = invocation.getArgument(0);
             survey.setSubmissionRef("SS-V2");
@@ -47,7 +41,7 @@ class SurveyV2ControllerTest {
         validator.afterPropertiesSet();
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new SurveyV2Controller(
-                        surveyRepository, localityRepository, new SubmissionGuard()))
+                        surveyRepository, new SubmissionGuard()))
                 .setValidator(validator)
                 .build();
     }
@@ -76,10 +70,22 @@ class SurveyV2ControllerTest {
     }
 
     @Test
-    void unknownLocalityReturnsBadRequest() throws Exception {
+    void acceptsAndTrimsCustomLocalityText() throws Exception {
         mockMvc.perform(post("/api/v2/surveys")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(validBody(false).replace("Avalahalli", "Unknown")))
+                        .content(validBody(false).replace("Avalahalli", "  koramangala  ")))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<SurveyEntity> surveyCaptor = ArgumentCaptor.forClass(SurveyEntity.class);
+        verify(surveyRepository).save(surveyCaptor.capture());
+        org.junit.jupiter.api.Assertions.assertEquals("koramangala", surveyCaptor.getValue().getLocality());
+    }
+
+    @Test
+    void rejectsWhitespaceOnlyLocality() throws Exception {
+        mockMvc.perform(post("/api/v2/surveys")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validBody(false).replace("Avalahalli", "   ")))
                 .andExpect(status().isBadRequest());
     }
 
