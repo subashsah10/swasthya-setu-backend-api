@@ -63,11 +63,12 @@ public class NeedAnalyticsService {
     }
 
     public LocalityNeedView locality(String name, boolean includeDemo) {
+        String localityName = name == null ? "" : name.trim();
         return calculate(includeDemo, null, null).stream()
-                .filter(view -> view.name().equalsIgnoreCase(name))
+                .filter(view -> view.name().equalsIgnoreCase(localityName))
                 .findFirst()
                 .orElseGet(() -> new LocalityNeedView(
-                        name, null, null,
+                        localityName, null, null,
                         new LocalityNeed(
                                 LocalityNeed.Status.INSUFFICIENT_DATA, 0,
                                 null, null, null, null, null, null, null, null, null
@@ -131,12 +132,12 @@ public class NeedAnalyticsService {
         List<LocalityEntity> active = localityRepository.findByActiveTrue();
         Map<String, List<SurveyEntity>> grouped = new LinkedHashMap<>();
         for (LocalityEntity locality : active) {
-            grouped.put(locality.getName().toLowerCase(Locale.ROOT), new ArrayList<>());
+            grouped.put(localityKey(locality.getName()), new ArrayList<>());
         }
         for (SurveyEntity survey : surveys) {
             if (survey.getLocality() != null) {
                 grouped.computeIfAbsent(
-                        survey.getLocality().toLowerCase(Locale.ROOT),
+                        localityKey(survey.getLocality()),
                         ignored -> new ArrayList<>()
                 ).add(survey);
             }
@@ -146,7 +147,7 @@ public class NeedAnalyticsService {
             if (survey.getLocality() == null) {
                 continue;
             }
-            String localityKey = survey.getLocality().toLowerCase(Locale.ROOT);
+            String localityKey = localityKey(survey.getLocality());
             contextByLocality.computeIfAbsent(localityKey, ignored -> new ArrayList<>())
                     .add(new CommunityContextInput(
                             survey.getKnowsFreeServices(),
@@ -160,7 +161,7 @@ public class NeedAnalyticsService {
         List<LocalityNeedView> views = new ArrayList<>();
         for (LocalityEntity locality : active) {
             List<SurveyEntity> localSurveys =
-                    grouped.getOrDefault(locality.getName().toLowerCase(Locale.ROOT), List.of());
+                    grouped.getOrDefault(localityKey(locality.getName()), List.of());
             LocalityNeed need = engine.compute(
                     localSurveys.stream().map(this::toInput).toList(),
                     now,
@@ -173,13 +174,17 @@ public class NeedAnalyticsService {
                     need,
                     communityContextSummarizer.summarize(
                             contextByLocality.getOrDefault(
-                                    locality.getName().toLowerCase(Locale.ROOT), List.of()),
+                                    localityKey(locality.getName()), List.of()),
                             properties.getMinResponses()
                     ),
                     locality.getCatchmentRadiusKm()
             ));
         }
         return views;
+    }
+
+    private static String localityKey(String name) {
+        return name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
     }
 
     private List<SurveyEntity> load(

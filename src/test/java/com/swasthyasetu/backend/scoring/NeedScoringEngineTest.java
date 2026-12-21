@@ -65,6 +65,20 @@ class NeedScoringEngineTest {
     }
 
     @Test
+    void defaultMinimumResponseThresholdAllowsOneSurvey() {
+        NeedScoringProperties defaults = new NeedScoringProperties();
+        assertEquals(1, defaults.getMinResponses());
+
+        LocalityNeed result = new NeedScoringEngine(defaults).compute(
+                List.of(input(Instant.parse("2026-12-18T00:00:00Z"), CareOutcome.NOT_RECEIVED)),
+                Instant.parse("2026-12-18T00:00:00Z"),
+                0.30
+        );
+        assertEquals(LocalityNeed.Status.OK, result.status());
+        assertEquals(1, result.count());
+    }
+
+    @Test
     void wilsonBoundsStayWithinUnitInterval() {
         Instant now = Instant.parse("2026-12-18T00:00:00Z");
         List<ScoringInput> inputs = java.util.stream.IntStream.range(0, 30)

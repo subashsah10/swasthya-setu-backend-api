@@ -113,8 +113,8 @@ class NeedAnalyticsControllerTest {
     }
 
     @Test
-    void summaryHidesCityWideRateAndBarrierUntilFiveNeededCareResponses() throws Exception {
-        for (int responseCount : new int[]{0, 4, 5}) {
+    void summaryHidesCityWideRateAndBarrierUntilOneNeededCareResponse() throws Exception {
+        for (int responseCount : new int[]{0, 1, 5}) {
             surveyRepository.deleteAll();
             for (int i = 0; i < responseCount; i++) {
                 SurveyEntity survey = survey("Avalahalli", false);
@@ -126,10 +126,10 @@ class NeedAnalyticsControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.responseCount").value(responseCount))
                     .andReturn();
-            String expectedStatus = responseCount < 5 ? "INSUFFICIENT_DATA" : "OK";
+            String expectedStatus = responseCount < 1 ? "INSUFFICIENT_DATA" : "OK";
             var summary = objectMapper.readTree(result.getResponse().getContentAsByteArray());
             assertEquals(expectedStatus, summary.get("cityWideStatus").textValue());
-            if (responseCount < 5) {
+            if (responseCount < 1) {
                 assertTrue(summary.get("cityWideRate").isNull());
                 assertTrue(summary.get("topBarrier").isNull());
             } else {
@@ -138,6 +138,20 @@ class NeedAnalyticsControllerTest {
                 assertEquals(1L, summary.get("insufficientDataLocalities").longValue());
             }
         }
+    }
+
+    @Test
+    void localityMatchingTrimsWhitespaceAndIgnoresCase() throws Exception {
+        surveyRepository.deleteAll();
+        SurveyEntity survey = survey("  aVaLaHaLlI  ", false);
+        survey.setSubmissionRef("TRIMMED-LOCALITY");
+        surveyRepository.save(survey);
+
+        mockMvc.perform(get("/api/v2/analytics/localities"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Avalahalli"))
+                .andExpect(jsonPath("$[0].need.status").value("OK"))
+                .andExpect(jsonPath("$[0].need.count").value(1));
     }
 
     private static LocalityEntity locality(String name) {
