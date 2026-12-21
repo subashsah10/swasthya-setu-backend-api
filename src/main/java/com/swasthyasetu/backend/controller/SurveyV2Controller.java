@@ -7,7 +7,6 @@ import com.swasthyasetu.backend.NearbyFacility;
 import com.swasthyasetu.backend.SurveyEntity;
 import com.swasthyasetu.backend.SupportPreference;
 import com.swasthyasetu.backend.TravelTimeBand;
-import com.swasthyasetu.backend.repository.LocalityRepository;
 import com.swasthyasetu.backend.repository.SurveyRepository;
 import com.swasthyasetu.backend.service.SubmissionGuard;
 import jakarta.servlet.http.HttpServletRequest;
@@ -37,16 +36,13 @@ import java.util.Set;
 public class SurveyV2Controller {
 
     private final SurveyRepository surveyRepository;
-    private final LocalityRepository localityRepository;
     private final SubmissionGuard submissionGuard;
 
     public SurveyV2Controller(
             SurveyRepository surveyRepository,
-            LocalityRepository localityRepository,
             SubmissionGuard submissionGuard
     ) {
         this.surveyRepository = surveyRepository;
-        this.localityRepository = localityRepository;
         this.submissionGuard = submissionGuard;
     }
 
@@ -62,9 +58,6 @@ public class SurveyV2Controller {
             return ResponseEntity.status(429).body(
                     Map.of("error", "Submission limit exceeded; try again in a minute")
             );
-        }
-        if (localityRepository.findByNameIgnoreCaseAndActiveTrue(requestBody.locality()).isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Unknown locality"));
         }
         if (Boolean.FALSE.equals(requestBody.neededCare())) {
             // Needed-care-only fields are ignored for negative responses.

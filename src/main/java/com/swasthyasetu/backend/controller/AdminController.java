@@ -16,6 +16,7 @@ import com.swasthyasetu.backend.service.AuthService;
 import com.swasthyasetu.backend.service.DemoDataService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -78,6 +79,21 @@ public class AdminController {
         AuthCheck check = authorizeAdmin(authorization);
         if (check.error() != null) return check.error();
         return ResponseEntity.ok(surveyRepository.findAll());
+    }
+
+    @DeleteMapping("/surveys/{id}")
+    @Transactional
+    public ResponseEntity<?> deleteSurvey(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @PathVariable Long id
+    ) {
+        AuthCheck check = authorizeAdmin(authorization);
+        if (check.error() != null) return check.error();
+        Optional<SurveyEntity> existing = surveyRepository.findById(id);
+        if (existing.isEmpty()) return ResponseEntity.notFound().build();
+        surveyRepository.delete(existing.get());
+        auditService.record(check.claims(), "DELETE", "Survey", id, "Admin removed survey");
+        return ResponseEntity.noContent().build();
     }
 
     @PatchMapping("/surveys/{id}/review")
