@@ -151,7 +151,7 @@ class ImpactServiceTest {
         when(needSnapshotRepository
                 .findFirstByLocalityIgnoreCaseAndDemoDataAndSnapshotDateGreaterThanEqualOrderBySnapshotDateAsc(
                         "Sample", false, campDate.plusDays(28)))
-                .thenReturn(Optional.of(snapshot(campDate.plusDays(28), 0.4, 4, false)));
+                        .thenReturn(Optional.of(snapshot(campDate.plusDays(28), 0.4, 0, false)));
         var invalidFollowUp = impactService.impactFor(44L);
         assertEquals(CampImpactStatus.INSUFFICIENT_SNAPSHOTS, invalidFollowUp.impactStatus());
         assertNull(invalidFollowUp.afterRate());

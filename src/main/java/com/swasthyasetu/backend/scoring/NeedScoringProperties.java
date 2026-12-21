@@ -7,7 +7,7 @@ public class NeedScoringProperties {
     private int halfLifeDays = 90;
     private double priorStrength = 5;
     private double fallbackPrior = 0.30;
-    private int minResponses = 5;
+    private int minResponses = 1;
     private double confidenceHighN = 30;
     private double confidenceMediumN = 15;
 
